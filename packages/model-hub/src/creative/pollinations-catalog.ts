@@ -1,0 +1,58 @@
+import type {SecretStore} from "../types";
+import type {CreativeDiscoveryResult,CreativeModel,CreativeModality,CreativeModelChoice} from "./types";
+import {AUDIO_TASK_PREFERENCES,CREATIVE_MODEL_PREFERENCES} from "./model-preferences";
+const BASE="https://gen.pollinations.ai";
+const CATEGORIES:CreativeModality[]=["text","image","video","audio","realtime","3d","embedding"];
+type RawModel={id?:string;model?:string;name?:string;title?:string;category?:string;publisher?:string;input_modalities?:string[];output_modalities?:string[];capabilities?:string[];context_length?:number;context_window?:number;voices?:string[];};
+function records(payload:unknown):RawModel[]{
+  if(Array.isArray(payload))return payload as RawModel[];
+  if(payload&&typeof payload==="object"){
+    const obj=payload as {data?:unknown;models?:unknown};
+    if(Array.isArray(obj.data))return obj.data as RawModel[];
+    if(Array.isArray(obj.models))return obj.models as RawModel[];
+  }
+  return [];
+}
+export type AudioTask="textToSpeech"|"transcription"|"music";
+export class PollinationsCatalog{
+  constructor(private readonly secrets:SecretStore){}
+  private async headers():Promise<Record<string,string>>{
+    const key=await this.secrets.getSecret("mastergravity.pollinations.api-key");
+    return key?{Authorization:"Bearer "+key}:{};
+  }
+  async discover(modality:CreativeModality):Promise<CreativeModel[]>{
+    const response=await fetch(BASE+"/models?category="+encodeURIComponent(modality)+"&free=true&limit=500&reliability=reliable",{headers:await this.headers(),signal:AbortSignal.timeout(25_000)});
+    if(!response.ok)throw new Error("Pollinations catalogue HTTP "+response.status);
+    const payload=await response.json() as unknown;
+    return records(payload).map(item=>{
+      const id=item.id??item.model??"";
+      return {
+        id,name:item.title??item.name??id,providerId:"pollinations" as const,modality,
+        free:true,freeProof:"pollinations-free-filter" as const,availability:"available" as const,
+        inputModalities:item.input_modalities??[],outputModalities:item.output_modalities??[],
+        ...(typeof item.context_length==="number"?{contextWindow:item.context_length}:typeof item.context_window==="number"?{contextWindow:item.context_window}:{}),
+        capabilities:item.capabilities??[],...(item.voices?{voices:item.voices}:{}),
+        priceDescription:"Zero-price result from /models?category="+modality+"&free=true. A positive eligible Quest or paid balance is still required.",
+        notes:"Pollinations free models share account-wide rate limits and may have additional model-specific restrictions.",discoveredAt:Date.now()
+      } satisfies CreativeModel;
+    }).filter(model=>model.id.length>0);
+  }
+  async discoverAll():Promise<CreativeDiscoveryResult>{
+    const settled=await Promise.all(CATEGORIES.map(async modality=>{
+      try{return {modality,models:await this.discover(modality)};}
+      catch(error){return {modality,error:error instanceof Error?error.message:String(error)};}
+    }));
+    return {models:settled.flatMap(x=>"models" in x?x.models:[]),issues:settled.filter((x):x is {modality:CreativeModality;error:string}=>"error" in x).map(x=>({modality:x.modality,message:x.error}))};
+  }
+  choose(modality:CreativeModality,available:CreativeModel[]):CreativeModelChoice{
+    const category=available.filter(x=>x.modality===modality&&x.free&&x.availability==="available");
+    const preferences=modality==="text"?[]:CREATIVE_MODEL_PREFERENCES[modality];
+    const selected=preferences.map(id=>category.find(x=>x.id===id)).find(Boolean)??category[0];
+    return {modality,preferredIds:preferences,available:category,...(selected?{selected}:{}),...(!selected?{blockedReason:"No model in the current live Pollinations free=true catalogue. No generation request will be sent."}:{})};
+  }
+  chooseAudioTask(task:AudioTask,available:CreativeModel[]):CreativeModelChoice{
+    const category=available.filter(x=>x.modality==="audio"&&x.free&&x.availability==="available");
+    const preferred=AUDIO_TASK_PREFERENCES[task],selected=preferred.map(id=>category.find(x=>x.id===id)).find(Boolean)??category[0];
+    return {modality:"audio",preferredIds:preferred,available:category,...(selected?{selected}:{}),...(!selected?{blockedReason:"No free Pollinations audio model is listed for "+task+". Generation is disabled."}:{})};
+  }
+}
