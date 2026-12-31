@@ -1,15 +1,26 @@
 # MASTERGRAVITY
 
-A Windows-first agentic desktop IDE. The first implementation milestone is the free-only Model Hub package.
+A Windows-first agentic desktop IDE. The first engineering milestone is a free-only AI Model Hub.
 
-## Free-only policy
+## Current milestone: Model Hub
 
-- OpenRouter: allow only catalog variants ending in `:free`.
-- Ollama and LM Studio: allow only loopback-hosted local inference.
-- Groq and Gemini: disabled until the user explicitly attests that the provider account is on a no-billing free tier and configures local request caps. The app cannot independently verify account billing state.
-- Unknown or paid models are rejected before routing and again before execution.
-- API keys are referenced through a secure secret-store interface; never commit keys or `.env` files.
+Implemented in packages/model-hub:
+- OpenRouter free-variant discovery and chat adapter.
+- Groq and Gemini adapters guarded by explicit no-billing free-tier attestation and local caps.
+- Loopback-only Ollama and LM Studio adapters.
+- Model registry and auto-discovery.
+- Capability-aware agent profiles and model assignments.
+- Intelligent free-model routing and temporary-failure fallback.
+- Fail-closed free-only policy and local quota guard.
+- Unit tests for free-only checks and coding-agent routing.
 
-## Status
+## Safety rules
 
-Model Hub implementation is being added in `packages/model-hub`.
+Do not commit API credentials. Store secrets via the desktop application's OS credential vault integration. Groq/Gemini free-tier state cannot be independently proven by the model discovery API; leave those providers disabled until their account billing state has been checked. The current quota guard is process-local and must become SQLite-backed before release.
+
+## Development
+
+Install pnpm, then run:
+- pnpm install
+- pnpm typecheck
+- pnpm test
