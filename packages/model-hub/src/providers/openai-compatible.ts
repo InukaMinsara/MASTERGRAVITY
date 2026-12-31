@@ -1,6 +1,8 @@
 import type {ChatRequest,ChatResponse,ModelRecord,ProviderAdapter,ProviderConfig,SecretStore,ThinkingEffort} from "../types";
 import {assertTrustedEndpoint,endpoint,readSecret,requestJson,asNumber,asString} from "./provider-base";
-interface ModelList{data?:Array<{id?:string;context_window?:number;context_length?:number;supported_parameters?:string[];capabilities?:string[];pricing?:{prompt?:number|string;completion?:number|string}}>;}
+import {assertFreeOnlyEligible} from "../security/free-only";
+interface ListedModel{id?:string;context_window?:number;context_length?:number;supported_parameters?:string[];capabilities?:string[];pricing?:{prompt?:number|string;completion?:number|string};}
+type ModelList={data?:ListedModel[];models?:ListedModel[]}|ListedModel[];
 interface Completion{model?:string;choices?:Array<{message?:{content?:string|Array<{text?:string}>;tool_calls?:Array<{id?:string;function?:{name?:string;arguments?:string}}>}}>;usage?:{prompt_tokens?:number;completion_tokens?:number};}
 const GROQ_FREE_PLAN_MODELS=new Set(["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3.8-27b"]);
 const NVIDIA_FREE_ENDPOINT_MODELS=new Set(["nvidia/nemotron-3.5-super-vl-120b-a12b"]);
@@ -29,7 +31,8 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
       ?endpoint(this.baseUrl.replace(/\/v1\/?$/,""),"text/models?free=true&limit=500&reliability=reliable")
       :endpoint(this.baseUrl,"models");
     const payload=await requestJson<ModelList>(url,{method:"GET",headers},this.config.kind);
-    return (payload.data??[]).filter(item=>item.id).map(item=>{
+    const items=Array.isArray(payload)?payload:(payload.data??payload.models??[]);
+    return items.filter(item=>item.id).map(item=>{
       const id=asString(item.id),local=this.config.kind==="lmstudio",polli=this.config.kind==="pollinations";
       const ownerConfirmed=this.config.freeTierConfirmed===true&&(this.config.limits?.requestsPerMinute??0)>0&&(this.config.limits?.requestsPerDay??0)>0;
       const attestedGroq=ownerConfirmed&&GROQ_FREE_PLAN_MODELS.has(id);
@@ -49,6 +52,12 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
   }
   async chat(request:ChatRequest):Promise<ChatResponse>{
     assertTrustedEndpoint(this.config,this.baseUrl);
+    const liveModel=(await this.discoverModels()).find(model=>model.id===request.modelId);
+    if(!liveModel)throw new Error(this.config.kind+" model is not in the live catalogue.");
+    assertFreeOnlyEligible(liveModel,this.config);
+    if(request.reasoningEffort&&request.reasoningEffort!=="none"&&!liveModel.reasoningEfforts?.includes(request.reasoningEffort)){
+      throw new Error("Model does not support the requested reasoning effort.");
+    }
     const local=this.config.kind==="lmstudio",headers:Record<string,string>={"Content-Type":"application/json"};
     if(!local)headers.Authorization="Bearer "+await readSecret(this.config,this.secrets);
     const body:Record<string,unknown>={model:request.modelId,messages:request.messages,temperature:request.temperature,max_tokens:request.maxTokens,tools:request.tools,stream:false};
