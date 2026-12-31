@@ -28,7 +28,7 @@ export class PollinationsCatalog{
     return key?{Authorization:"Bearer "+key}:{};
   }
   async discover(modality:CreativeModality):Promise<CreativeModel[]>{
-    const response=await fetch(BASE+"/models?category="+encodeURIComponent(modality)+"&free=true&limit=500&reliability=reliable",{headers:await this.headers(),signal:AbortSignal.timeout(25_000)});
+    const response=await fetch(BASE+"/models?category="+encodeURIComponent(modality)+"&free=true&limit=500",{headers:await this.headers(),signal:AbortSignal.timeout(25_000)});
     if(!response.ok)throw new Error("Pollinations catalogue HTTP "+response.status);
     const payload=await response.json() as unknown;
     return records(payload).map(item=>{
@@ -46,10 +46,16 @@ export class PollinationsCatalog{
   }
   async discoverAll():Promise<CreativeDiscoveryResult>{
     const settled=await Promise.all(CATEGORIES.map(async modality=>{
-      try{return {modality,models:await this.discover(modality)};}
-      catch(error){return {modality,error:error instanceof Error?error.message:String(error)};}
+      try{return {modality,models:await this.discover(modality)} as const;}
+      catch(error){return {modality,error:error instanceof Error?error.message:String(error)} as const;}
     }));
-    return {models:settled.flatMap(x=>"models" in x?x.models:[]),issues:settled.filter((x):x is {modality:CreativeModality;error:string}=>"error" in x).map(x=>({modality:x.modality,message:x.error}))};
+    const models:CreativeModel[]=[];
+    const issues:CreativeDiscoveryResult["issues"]=[];
+    for(const result of settled){
+      if("models" in result)models.push(...result.models);
+      else issues.push({modality:result.modality,message:result.error});
+    }
+    return {models,issues};
   }
   choose(modality:CreativeModality,available:CreativeModel[]):CreativeModelChoice{
     const category=available.filter(x=>x.modality===modality&&x.free&&x.availability==="available");
