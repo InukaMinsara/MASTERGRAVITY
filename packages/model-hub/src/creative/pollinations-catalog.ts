@@ -13,6 +13,13 @@ function records(payload:unknown):RawModel[]{
   }
   return [];
 }
+function selectPreferred(category:CreativeModel[],preferences:string[]):CreativeModel|undefined{
+  for(const id of preferences){
+    const match=category.find(model=>model.id===id);
+    if(match)return match;
+  }
+  return category[0];
+}
 export type AudioTask="textToSpeech"|"transcription"|"music";
 export class PollinationsCatalog{
   constructor(private readonly secrets:SecretStore){}
@@ -47,12 +54,12 @@ export class PollinationsCatalog{
   choose(modality:CreativeModality,available:CreativeModel[]):CreativeModelChoice{
     const category=available.filter(x=>x.modality===modality&&x.free&&x.availability==="available");
     const preferences=modality==="text"?[]:CREATIVE_MODEL_PREFERENCES[modality];
-    const selected=preferences.map(id=>category.find(x=>x.id===id)).find(Boolean)??category[0];
+    const selected=selectPreferred(category,preferences);
     return {modality,preferredIds:preferences,available:category,...(selected?{selected}:{}),...(!selected?{blockedReason:"No model in the current live Pollinations free=true catalogue. No generation request will be sent."}:{})};
   }
   chooseAudioTask(task:AudioTask,available:CreativeModel[]):CreativeModelChoice{
     const category=available.filter(x=>x.modality==="audio"&&x.free&&x.availability==="available");
-    const preferred=AUDIO_TASK_PREFERENCES[task],selected=preferred.map(id=>category.find(x=>x.id===id)).find(Boolean)??category[0];
+    const preferred=AUDIO_TASK_PREFERENCES[task],selected=selectPreferred(category,preferred);
     return {modality:"audio",preferredIds:preferred,available:category,...(selected?{selected}:{}),...(!selected?{blockedReason:"No free Pollinations audio model is listed for "+task+". Generation is disabled."}:{})};
   }
 }

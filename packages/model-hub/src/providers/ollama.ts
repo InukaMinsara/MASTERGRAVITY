@@ -10,11 +10,14 @@ export class OllamaAdapter implements ProviderAdapter {
   async discoverModels(): Promise<ModelRecord[]> {
     assertTrustedEndpoint(this.config, this.baseUrl);
     const data = await requestJson<Tags>(endpoint(this.baseUrl, "api/tags"), { method: "GET" }, "Ollama");
-    return (data.models ?? []).map((m) => {
+    return (data.models ?? []).map((m): ModelRecord => {
       const id = asString(m.name ?? m.model);
-      return { id, name: id, providerId: this.config.id, providerKind: "ollama", contextWindow: 0,
+      return {
+        id, name: id, providerId: this.config.id, providerKind: "ollama", contextWindow: 0,
         capabilities: { tools: false, vision: false, structuredOutput: false, streaming: true },
-        freeStatus: "verified-free", freeReason: "Local inference on the loopback Ollama server.", local: true, lastSeenAt: Date.now() };
+        freeStatus: "verified-free", freeReason: "Local inference on the loopback Ollama server.",
+        local: true, lastSeenAt: Date.now()
+      };
     }).filter((m) => m.id.length > 0);
   }
   async chat(request: ChatRequest): Promise<ChatResponse> {
