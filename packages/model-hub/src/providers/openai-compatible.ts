@@ -28,7 +28,7 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
     const headers:Record<string,string>={};
     if(this.config.kind!=="lmstudio")headers.Authorization="Bearer "+await readSecret(this.config,this.secrets);
     const url=this.config.kind==="pollinations"
-      ?endpoint(this.baseUrl.replace(/\/v1\/?$/,""),"text/models?free=true&limit=500&reliability=reliable")
+      ?endpoint(this.baseUrl.replace(/\/v1\/?$/,""),"text/models?free=true&limit=500")
       :endpoint(this.baseUrl,"models");
     const payload=await requestJson<ModelList>(url,{method:"GET",headers},this.config.kind);
     const items=Array.isArray(payload)?payload:(payload.data??payload.models??[]);

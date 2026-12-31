@@ -16,13 +16,14 @@ export const AUDIO_TASK_PREFERENCES={
 export const LOCAL_EMBEDDING_FALLBACK={providerId:"ollama-local",modelId:"qwen3-embedding:0.6b",modality:"embedding" as const};
 export const DEFAULT_MODALITY_PROVIDER_ORDER:Record<Exclude<CreativeModality,"text">,string[]>={
   image:["pollinations"],
-  video:["nvidia","pollinations"],
+  video:["nvidia-cosmos-nano","pollinations"],
   audio:["pollinations"],
   realtime:["pollinations"],
   "3d":["pollinations"],
   embedding:["pollinations","openrouter","ollama-local"]
 };
+/** Cosmos3-Super is not currently shown with a managed hosted API; Nano is a separate hosted 16B free endpoint. */
 export const NVIDIA_COSMOS_VIDEO_MODELS={
-  requested:{id:"nvidia/cosmos3-super-64b",name:"NVIDIA Cosmos3-Super (64B)",availability:"self-host-only" as const,hostedApi:false,reason:"No managed NVIDIA hosted API endpoint for Super 64B is listed in NVIDIA's current Model Reference."},
-  hostedPreview:{id:"nvidia/cosmos3-nano",name:"NVIDIA Cosmos3-Nano (16B)",availability:"trial-only" as const,hostedApi:true,endpoint:"https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano",freeOnlyEligible:false,reason:"Official managed Preview API, but trial-credit access is not verified zero-cost. Excluded from strict free-only routing."}
+  requested:{id:"nvidia/cosmos3-super-64b",name:"NVIDIA Cosmos3-Super (64B)",availability:"self-host-only" as const,free:false,hostedApi:false,reason:"No managed hosted API endpoint for the 64B Super model is listed in NVIDIA's current model reference."},
+  hostedAlternative:{id:"nvidia/cosmos3-nano",name:"NVIDIA Cosmos3-Nano (16B)",availability:"available" as const,free:true,hostedApi:true,freeEndpoint:true,endpoint:"https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano",trialTermsRequired:true,reason:"NVIDIA lists a hosted Free API Endpoint. It is a different 16B model and is governed by NVIDIA API Trial Terms; it is not Super 64B."}
 };

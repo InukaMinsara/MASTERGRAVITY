@@ -12,6 +12,7 @@ import {FallbackExecutor} from "./fallback/fallback-executor";
 import {InMemoryQuotaGuard} from "./security/quota-guard";
 import {PollinationsCatalog} from "./creative/pollinations-catalog";
 import {PollinationsMediaClient} from "./creative/pollinations-media-client";
+import {NvidiaCosmosNanoClient} from "./creative/nvidia-cosmos-nano-client";
 import {EmbeddingService} from "./creative/embedding-service";
 export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig[]=DEFAULT_PROVIDERS){
   const adapters=configs.map(config=>{
@@ -28,6 +29,8 @@ export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig
   const executor=new FallbackExecutor(registry,router,quota,assignments);
   const creativeCatalog=new PollinationsCatalog(secrets);
   const media=new PollinationsMediaClient(secrets,creativeCatalog,quota);
+  const nvidiaProvider=configs.find(config=>config.id==="nvidia")??DEFAULT_PROVIDERS.find(config=>config.id==="nvidia")!;
+  const cosmosVideo=new NvidiaCosmosNanoClient(secrets,nvidiaProvider,quota);
   const embeddings=new EmbeddingService(creativeCatalog,media);
-  return {registry,router,assignments,executor,quota,creativeCatalog,media,embeddings,adapters};
+  return {registry,router,assignments,executor,quota,creativeCatalog,media,cosmosVideo,embeddings,adapters};
 }

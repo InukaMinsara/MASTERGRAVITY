@@ -21,15 +21,21 @@ describe("free-only policy",()=>{
     expect(isFreeOnlyEligible(m,{id:"groq",kind:"groq",enabled:true,freeTierConfirmed:true,limits:{requestsPerMinute:10,requestsPerDay:100}})).toBe(true);
     expect(isFreeOnlyEligible(model({...m,pricing:{inputUsdPerMillion:0.33}}),{id:"groq",kind:"groq",enabled:true,freeTierConfirmed:true,limits:{requestsPerMinute:10,requestsPerDay:100}})).toBe(false);
   });
+  it("accepts NVIDIA's explicitly listed free serverless model with conservative local caps",()=>{
+    const m=model({id:"nvidia/nemotron-3.5-super-vl-120b-a12b",providerId:"nvidia",providerKind:"nvidia",freeStatus:"verified-free"});
+    const p:ProviderConfig={id:"nvidia",kind:"nvidia",enabled:true,baseUrl:"https://integrate.api.nvidia.com/v1",limits:{requestsPerMinute:5,requestsPerDay:50}};
+    expect(isFreeOnlyEligible(m,p)).toBe(true);
+    expect(isFreeOnlyEligible(model({...m,pricing:{inputUsdPerMillion:0.01}}),p)).toBe(false);
+  });
   it("allows only Pollinations models discovered through free=true zero-price catalogue",()=>{
     const p:ProviderConfig={id:"pollinations",kind:"pollinations",enabled:true,baseUrl:"https://gen.pollinations.ai/v1"};
     expect(isFreeOnlyEligible(model({id:"black-forest-labs/flux.1-schnell",providerId:"pollinations",providerKind:"pollinations",freeStatus:"verified-free"}),p)).toBe(true);
     expect(isFreeOnlyEligible(model({id:"paid-model",providerId:"pollinations",providerKind:"pollinations",freeStatus:"unknown"}),p)).toBe(false);
   });
-  it("requires NVIDIA free-endpoint confirmation and local caps",()=>{
-    const m=model({id:"nvidia/nemotron-3.5-super-vl-120b-a12b",providerId:"nvidia",providerKind:"nvidia",freeStatus:"attested-free"});
-    expect(isFreeOnlyEligible(m,{id:"nvidia",kind:"nvidia",enabled:true})).toBe(false);
-    expect(isFreeOnlyEligible(m,{id:"nvidia",kind:"nvidia",enabled:true,freeTierConfirmed:true,limits:{requestsPerMinute:5,requestsPerDay:50}})).toBe(true);
+  it("requires Groq and Gemini account attestation",()=>{
+    const groq=model({id:"openai/gpt-oss-20b",providerId:"groq",providerKind:"groq",freeStatus:"attested-free"});
+    const p:ProviderConfig={id:"groq",kind:"groq",enabled:true,freeTierConfirmed:false,limits:{requestsPerMinute:10,requestsPerDay:100}};
+    expect(isFreeOnlyEligible(groq,p)).toBe(false);
   });
   it("permits local models only through loopback endpoints",()=>{
     const m=model({id:"qwen:3b",providerId:"ollama",providerKind:"ollama",freeStatus:"verified-free",local:true});

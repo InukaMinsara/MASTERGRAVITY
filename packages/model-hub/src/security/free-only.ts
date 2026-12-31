@@ -12,7 +12,10 @@ export function isFreeOnlyEligible(model:ModelRecord,provider:ProviderConfig):bo
   if(provider.kind==="openrouter")return model.id.endsWith(":free")&&model.freeStatus==="verified-free"&&zeroPrice;
   if(provider.kind==="pollinations")return model.freeStatus==="verified-free"&&zeroPrice;
   if(provider.kind==="ollama"||provider.kind==="lmstudio")return model.local&&model.freeStatus==="verified-free";
-  if(provider.kind==="groq"||provider.kind==="gemini"||provider.kind==="nvidia"){
+  if(provider.kind==="nvidia"){
+    return model.freeStatus==="verified-free"&&zeroPrice&&(provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
+  }
+  if(provider.kind==="groq"||provider.kind==="gemini"){
     return model.freeStatus==="attested-free"&&zeroPrice&&provider.freeTierConfirmed===true&&
       (provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
   }

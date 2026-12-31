@@ -5,6 +5,7 @@ export class InMemoryQuotaGuard{
   private readonly timestamps=new Map<string,number[]>();
   private readonly sandflowStarts:number[]=[];
   private readonly sandflowModelStarts=new Map<string,number[]>();
+  private readonly activeSandflowModels=new Set<string>();
   private activeSandflow=0;
   async reserve(model:ModelRecord,provider:ProviderConfig,now=Date.now()):Promise<void>{
     if(model.local)return;
@@ -19,18 +20,22 @@ export class InMemoryQuotaGuard{
     this.reserveWindow(key,limits.requestsPerMinute,limits.requestsPerDay,provider.id,now);
   }
   async runPollinations<T>(modelId:string,work:()=>Promise<T>,now=Date.now()):Promise<T>{
-    this.reserveWindow("pollinations",20,2000,"Pollinations",now);
+    this.prune(now);
     const sandflow=modelId==="sandflow/sand3d-instant-v1"||modelId==="sandflow/dust-v1-9b";
     if(sandflow){
-      this.prune(now);
-      const modelHistory=(this.sandflowModelStarts.get(modelId)??[]).filter(t=>now-t<60_000);
-      if(modelHistory.length>=1)throw new FreeQuotaExceededError("Sandflow free models allow one generation per minute per model.");
+      const modelHistory=this.sandflowModelStarts.get(modelId)??[];
+      if(modelHistory.length>=1||this.activeSandflowModels.has(modelId))throw new FreeQuotaExceededError("Sandflow free models allow one active generation and one new start per minute per model.");
       if(this.sandflowStarts.length>=2)throw new FreeQuotaExceededError("Sandflow free models allow two generations per minute across the account.");
       if(this.activeSandflow>=2)throw new FreeQuotaExceededError("Sandflow free 3D concurrency limit reached.");
-      modelHistory.push(now);this.sandflowModelStarts.set(modelId,modelHistory);
-      this.sandflowStarts.push(now);this.activeSandflow++;
     }
-    try{return await work();}finally{if(sandflow)this.activeSandflow--;}
+    this.reserveWindow("pollinations",20,2000,"Pollinations",now);
+    if(sandflow){
+      const history=this.sandflowModelStarts.get(modelId)??[];
+      history.push(now);this.sandflowModelStarts.set(modelId,history);
+      this.sandflowStarts.push(now);this.activeSandflow++;this.activeSandflowModels.add(modelId);
+    }
+    try{return await work();}
+    finally{if(sandflow){this.activeSandflow--;this.activeSandflowModels.delete(modelId);}}
   }
   private reserveWindow(key:string,rpm:number,rpd:number,label:string,now:number):void{
     this.prune(now);

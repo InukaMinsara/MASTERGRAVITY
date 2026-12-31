@@ -52,7 +52,7 @@ export class PollinationsCatalog{
     const models:CreativeModel[]=[];
     const issues:CreativeDiscoveryResult["issues"]=[];
     for(const result of settled){
-      if("models" in result)models.push(...result.models);
+      if("models" in result)models.push(...(result.models??[]));
       else issues.push({modality:result.modality,message:result.error});
     }
     return {models,issues};
