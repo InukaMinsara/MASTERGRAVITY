@@ -1,6 +1,5 @@
 import type { ChatRequest, ChatResponse, ModelRecord, ProviderAdapter, ProviderConfig, SecretStore } from "../types";
-import { endpoint, requestJson, asNumber, asString } from "./provider-base";
-import { isLoopbackUrl } from "../security/free-only";
+import { assertTrustedEndpoint, endpoint, requestJson, asNumber, asString } from "./provider-base";
 interface Tags { models?: Array<{ name?: string; model?: string }>; }
 interface OllamaResult { message?: { content?: string }; prompt_eval_count?: number; eval_count?: number; }
 export class OllamaAdapter implements ProviderAdapter {
@@ -9,19 +8,17 @@ export class OllamaAdapter implements ProviderAdapter {
   }
   private get baseUrl(): string { return this.config.baseUrl ?? "http://127.0.0.1:11434"; }
   async discoverModels(): Promise<ModelRecord[]> {
-    if (!isLoopbackUrl(this.baseUrl)) throw new Error("Only loopback Ollama is permitted in free-only mode.");
+    assertTrustedEndpoint(this.config, this.baseUrl);
     const data = await requestJson<Tags>(endpoint(this.baseUrl, "api/tags"), { method: "GET" }, "Ollama");
     return (data.models ?? []).map((m) => {
       const id = asString(m.name ?? m.model);
-      return {
-        id, name: id, providerId: this.config.id, providerKind: "ollama", contextWindow: 0,
+      return { id, name: id, providerId: this.config.id, providerKind: "ollama", contextWindow: 0,
         capabilities: { tools: false, vision: false, structuredOutput: false, streaming: true },
-        freeStatus: "verified-free", freeReason: "Local inference on the loopback Ollama server.", local: true, lastSeenAt: Date.now()
-      };
+        freeStatus: "verified-free", freeReason: "Local inference on the loopback Ollama server.", local: true, lastSeenAt: Date.now() };
     }).filter((m) => m.id.length > 0);
   }
   async chat(request: ChatRequest): Promise<ChatResponse> {
-    if (!isLoopbackUrl(this.baseUrl)) throw new Error("Remote Ollama endpoint blocked.");
+    assertTrustedEndpoint(this.config, this.baseUrl);
     const data = await requestJson<OllamaResult>(endpoint(this.baseUrl, "api/chat"), {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: request.modelId, messages: request.messages, stream: false, options: { ...(request.temperature === undefined ? {} : { temperature: request.temperature }), ...(request.maxTokens === undefined ? {} : { num_predict: request.maxTokens }) } }),

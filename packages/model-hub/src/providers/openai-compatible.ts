@@ -1,18 +1,15 @@
 import type { ChatRequest, ChatResponse, ModelRecord, ProviderAdapter, ProviderConfig, SecretStore } from "../types";
-import { endpoint, readSecret, requestJson, asNumber, asString } from "./provider-base";
-import { isLoopbackUrl } from "../security/free-only";
+import { assertTrustedEndpoint, endpoint, readSecret, requestJson, asNumber, asString } from "./provider-base";
 interface ModelList { data?: Array<{ id?: string; context_window?: number; context_length?: number; supported_parameters?: string[] }>; }
 interface Completion { model?: string; choices?: Array<{ message?: { content?: string | Array<{ text?: string }>; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }> } }>; usage?: { prompt_tokens?: number; completion_tokens?: number }; }
 export class OpenAICompatibleAdapter implements ProviderAdapter {
   constructor(readonly config: ProviderConfig, private readonly secrets: SecretStore) {
     if (config.kind !== "groq" && config.kind !== "lmstudio") throw new Error("Expected groq or lmstudio provider.");
   }
-  private get baseUrl(): string {
-    return this.config.baseUrl ?? (this.config.kind === "groq" ? "https://api.groq.com/openai/v1" : "http://127.0.0.1:1234/v1");
-  }
+  private get baseUrl(): string { return this.config.baseUrl ?? (this.config.kind === "groq" ? "https://api.groq.com/openai/v1" : "http://127.0.0.1:1234/v1"); }
   async discoverModels(): Promise<ModelRecord[]> {
+    assertTrustedEndpoint(this.config, this.baseUrl);
     const local = this.config.kind === "lmstudio";
-    if (local && !isLoopbackUrl(this.baseUrl)) throw new Error("Remote LM Studio endpoints are blocked.");
     const headers: Record<string, string> = {};
     if (!local) headers.Authorization = "Bearer " + await readSecret(this.config, this.secrets);
     const payload = await requestJson<ModelList>(endpoint(this.baseUrl, "models"), { method: "GET", headers }, this.config.kind);
@@ -28,8 +25,8 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     }));
   }
   async chat(request: ChatRequest): Promise<ChatResponse> {
+    assertTrustedEndpoint(this.config, this.baseUrl);
     const local = this.config.kind === "lmstudio";
-    if (local && !isLoopbackUrl(this.baseUrl)) throw new Error("Remote LM Studio endpoint blocked.");
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (!local) headers.Authorization = "Bearer " + await readSecret(this.config, this.secrets);
     const payload = await requestJson<Completion>(endpoint(this.baseUrl, "chat/completions"), {

@@ -1,5 +1,5 @@
 import type { ChatRequest, ChatResponse, ModelRecord, ProviderAdapter, ProviderConfig, SecretStore } from "../types";
-import { endpoint, readSecret, requestJson, asNumber, asString } from "./provider-base";
+import { assertTrustedEndpoint, endpoint, readSecret, requestJson, asNumber, asString } from "./provider-base";
 interface GeminiModel { name?: string; displayName?: string; inputTokenLimit?: number; supportedGenerationMethods?: string[]; }
 interface GeminiList { models?: GeminiModel[]; }
 interface GeminiResult { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number }; }
@@ -8,10 +8,9 @@ export class GeminiAdapter implements ProviderAdapter {
     if (config.kind !== "gemini") throw new Error("GeminiAdapter requires gemini config.");
   }
   private get baseUrl(): string { return this.config.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta"; }
-  private attested(): boolean {
-    return this.config.freeTierConfirmed === true && (this.config.limits?.requestsPerMinute ?? 0) > 0 && (this.config.limits?.requestsPerDay ?? 0) > 0;
-  }
+  private attested(): boolean { return this.config.freeTierConfirmed === true && (this.config.limits?.requestsPerMinute ?? 0) > 0 && (this.config.limits?.requestsPerDay ?? 0) > 0; }
   async discoverModels(): Promise<ModelRecord[]> {
+    assertTrustedEndpoint(this.config, this.baseUrl);
     const key = await readSecret(this.config, this.secrets);
     const data = await requestJson<GeminiList>(endpoint(this.baseUrl, "models"), { method: "GET", headers: { "x-goog-api-key": key } }, "Gemini");
     return (data.models ?? []).filter((m) => m.name && m.supportedGenerationMethods?.includes("generateContent")).map((m) => {
@@ -19,7 +18,6 @@ export class GeminiAdapter implements ProviderAdapter {
       return {
         id, name: asString(m.displayName, id), providerId: this.config.id, providerKind: "gemini",
         contextWindow: asNumber(m.inputTokenLimit),
-        // Conservative until a model-specific function-calling probe is implemented.
         capabilities: { tools: false, vision: false, structuredOutput: false, streaming: true },
         freeStatus: this.attested() ? "attested-free" : "unknown",
         freeReason: this.attested() ? "User-attested no-billing free tier; API cannot inspect billing state." : "Free-tier account and request caps not confirmed.",
@@ -28,6 +26,7 @@ export class GeminiAdapter implements ProviderAdapter {
     });
   }
   async chat(request: ChatRequest): Promise<ChatResponse> {
+    assertTrustedEndpoint(this.config, this.baseUrl);
     if (!this.attested()) throw new Error("Gemini blocked until free-tier and no-billing state are confirmed.");
     const key = await readSecret(this.config, this.secrets);
     const system = request.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");

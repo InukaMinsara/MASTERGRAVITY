@@ -12,6 +12,10 @@ describe("free-only policy", () => {
     expect(isFreeOnlyEligible(model({ id: "vendor/model:free", freeStatus: "verified-free" }), p)).toBe(true);
     expect(isFreeOnlyEligible(model({ id: "vendor/model", freeStatus: "unknown" }), p)).toBe(false);
   });
+  it("rejects provider URLs that could receive credentials outside the official host", () => {
+    const p: ProviderConfig = { id: "openrouter", kind: "openrouter", enabled: true, baseUrl: "https://proxy.example/api/v1" };
+    expect(isFreeOnlyEligible(model({ id: "vendor/model:free", freeStatus: "verified-free" }), p)).toBe(false);
+  });
   it("requires Groq free-tier attestation and configured caps", () => {
     const m = model({ id: "llama", providerId: "groq", providerKind: "groq", freeStatus: "attested-free" });
     expect(isFreeOnlyEligible(m, { id: "groq", kind: "groq", enabled: true })).toBe(false);

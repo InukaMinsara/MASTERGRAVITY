@@ -9,6 +9,21 @@ export class ProviderHttpError extends Error {
 export function endpoint(baseUrl: string, path: string): string {
   return baseUrl.replace(/\/+$/, "") + "/" + path.replace(/^\/+/, "");
 }
+export function assertTrustedEndpoint(config: ProviderConfig, value: string): void {
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error("Invalid provider endpoint URL."); }
+  if (url.username || url.password || url.search || url.hash) throw new Error("Provider endpoints cannot contain credentials, query strings or fragments.");
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const host = url.hostname.toLowerCase();
+  const localHost = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+  const trusted =
+    (config.kind === "openrouter" && url.protocol === "https:" && host === "openrouter.ai" && path === "/api/v1") ||
+    (config.kind === "groq" && url.protocol === "https:" && host === "api.groq.com" && path === "/openai/v1") ||
+    (config.kind === "gemini" && url.protocol === "https:" && host === "generativelanguage.googleapis.com" && path === "/v1beta") ||
+    (config.kind === "ollama" && url.protocol === "http:" && localHost && path === "/") ||
+    (config.kind === "lmstudio" && url.protocol === "http:" && localHost && path === "/v1");
+  if (!trusted) throw new Error("Untrusted provider endpoint blocked by MASTERGRAVITY free-only security policy.");
+}
 export async function readSecret(config: ProviderConfig, secrets: SecretStore): Promise<string> {
   if (!config.apiKeyRef) throw new Error("Missing API key reference for provider " + config.id);
   const value = await secrets.getSecret(config.apiKeyRef);
