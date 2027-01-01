@@ -3,7 +3,7 @@ import type {CreativeDiscoveryResult,CreativeModel,CreativeModality,CreativeMode
 import {AUDIO_TASK_PREFERENCES,CREATIVE_MODEL_PREFERENCES} from "./model-preferences";
 const BASE="https://gen.pollinations.ai";
 const CATEGORIES:CreativeModality[]=["text","image","video","audio","realtime","3d","embedding"];
-type RawModel={id?:string;model?:string;name?:string;title?:string;category?:string;publisher?:string;input_modalities?:string[];output_modalities?:string[];capabilities?:string[];context_length?:number;context_window?:number;voices?:string[];};
+type RawModel={id?:string;model?:string;name?:string;title?:string;category?:string;publisher?:string;paid_only?:boolean;input_modalities?:string[];output_modalities?:string[];capabilities?:string[];context_length?:number;context_window?:number;voices?:string[];};
 function records(payload:unknown):RawModel[]{
   if(Array.isArray(payload))return payload as RawModel[];
   if(payload&&typeof payload==="object"){
@@ -31,7 +31,7 @@ export class PollinationsCatalog{
     const response=await fetch(BASE+"/models?category="+encodeURIComponent(modality)+"&free=true&limit=500",{headers:await this.headers(),signal:AbortSignal.timeout(25_000)});
     if(!response.ok)throw new Error("Pollinations catalogue HTTP "+response.status);
     const payload=await response.json() as unknown;
-    return records(payload).map(item=>{
+    return records(payload).filter(item=>item.paid_only===false).map(item=>{
       const id=item.id??item.model??"";
       return {
         id,name:item.title??item.name??id,providerId:"pollinations" as const,modality,

@@ -1,7 +1,7 @@
 import type {ChatRequest,ChatResponse,ModelRecord,ProviderAdapter,ProviderConfig,SecretStore,ThinkingEffort} from "../types";
 import {assertTrustedEndpoint,endpoint,readSecret,requestJson,asNumber,asString,serializeChatMessages} from "./provider-base";
 import {assertFreeOnlyEligible} from "../security/free-only";
-interface ListedModel{id?:string;context_window?:number;context_length?:number;supported_parameters?:string[];capabilities?:string[];pricing?:{prompt?:number|string;completion?:number|string};}
+interface ListedModel{id?:string;context_window?:number;context_length?:number;paid_only?:boolean;supported_parameters?:string[];capabilities?:string[];pricing?:{prompt?:number|string;completion?:number|string};}
 type ModelList={data?:ListedModel[];models?:ListedModel[]}|ListedModel[];
 interface Completion{model?:string;choices?:Array<{message?:{content?:string|Array<{text?:string}>;tool_calls?:Array<{id?:string;function?:{name?:string;arguments?:string}}>}}>;usage?:{prompt_tokens?:number;completion_tokens?:number};}
 const GROQ_FREE_PLAN_MODELS=new Set(["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3.8-27b"]);
@@ -38,7 +38,7 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
       const input=item.pricing?.prompt===undefined?undefined:asNumber(item.pricing.prompt)*1_000_000;
       const output=item.pricing?.completion===undefined?undefined:asNumber(item.pricing.completion)*1_000_000;
       const pricingZero=(input===undefined||input===0)&&(output===undefined||output===0);
-      const pollinationsFree=polli&&pricingZero;
+      const pollinationsFree=polli&&item.paid_only===false;
       return {id,name:id,providerId:this.config.id,providerKind:this.config.kind,contextWindow:asNumber(item.context_window??item.context_length),
         capabilities:{tools:Boolean(item.supported_parameters?.includes("tools")||item.capabilities?.includes("tool_calling")||KNOWN_TOOLS.has(id)),vision:Boolean(item.capabilities?.includes("vision")||KNOWN_VISION.has(id)),structuredOutput:Boolean(item.supported_parameters?.includes("response_format")||KNOWN_TOOLS.has(id)),streaming:true},
         pricing:{...(input===undefined?{}:{inputUsdPerMillion:input}),...(output===undefined?{}:{outputUsdPerMillion:output})},

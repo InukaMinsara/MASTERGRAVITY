@@ -13,7 +13,7 @@ describe("PollinationsMediaClient audio",()=>{
       const url=String(input);
       requests.push({url,init});
       if(url.includes("/models?category=audio")){
-        return new Response(JSON.stringify({data:[{id:"elevenlabs/music-v2"}]}),{status:200,headers:{"content-type":"application/json"}});
+        return new Response(JSON.stringify({data:[{id:"elevenlabs/music-v2",paid_only:false}]}),{status:200,headers:{"content-type":"application/json"}});
       }
       return new Response(new Uint8Array([1,2,3]),{status:200,headers:{"content-type":"audio/mpeg"}});
     });
@@ -35,7 +35,7 @@ describe("PollinationsMediaClient audio",()=>{
     const requests:Array<{url:string;init?:RequestInit}>=[];
     const fakeFetch=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
       const url=String(input);requests.push({url,init});
-      if(url.includes("/models?category=audio"))return new Response(JSON.stringify({data:[{id:"stability-ai/stable-audio-3"}]}),{status:200,headers:{"content-type":"application/json"}});
+      if(url.includes("/models?category=audio"))return new Response(JSON.stringify({data:[{id:"stability-ai/stable-audio-3",paid_only:false}]}),{status:200,headers:{"content-type":"application/json"}});
       return new Response(new Uint8Array([4,5]),{status:200,headers:{"content-type":"audio/mpeg"}});
     });
     vi.stubGlobal("fetch",fakeFetch);

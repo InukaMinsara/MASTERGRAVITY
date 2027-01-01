@@ -6,6 +6,19 @@ function model(id:string,modality:CreativeModel["modality"]="image"):CreativeMod
 }
 describe("Pollinations free model choices",()=>{
   const catalog=new PollinationsCatalog({getSecret:async()=>null});
+  it("marks only explicitly non-paid models from the live API as free",async()=>{
+    const original=globalThis.fetch;
+    globalThis.fetch=async()=>new Response(JSON.stringify({data:[
+      {id:"free/image-model",paid_only:false},
+      {id:"paid/image-model",paid_only:true},
+      {id:"unknown/image-model"}
+    ]}),{status:200,headers:{"content-type":"application/json"}});
+    try{
+      const models=await catalog.discover("image");
+      expect(models.map(item=>item.id)).toEqual(["free/image-model"]);
+      expect(models[0]?.free).toBe(true);
+    }finally{globalThis.fetch=original;}
+  });
   it("prefers FLUX.1 Schnell only when the live free catalog contains it",()=>{
     const result=catalog.choose("image",[model("other-free"),model("black-forest-labs/flux.1-schnell")]);
     expect(result.selected?.id).toBe("black-forest-labs/flux.1-schnell");
