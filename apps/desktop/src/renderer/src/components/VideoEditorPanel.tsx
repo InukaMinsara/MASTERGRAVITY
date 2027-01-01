@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowUp,Check,ChevronDown,Clock3,Download,Film,FolderOpen,Loader2,MessageSquare,Pause,Play,Plus,Scissors,Settings2,ShieldCheck,Sparkles,Video,Volume2,VolumeX,X,Zap} from "lucide-react";
+import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
+import {ArrowUp,Check,ChevronDown,Clock3,Download,Film,FolderOpen,Layers3,Loader2,MessageSquare,Pause,Play,Plus,Scissors,Settings2,ShieldCheck,Sparkles,Video,Volume2,VolumeX,X,Zap} from "lucide-react";
 import type {ModelRecord} from "../../../../../packages/model-hub/src/types";
 import type {VideoEditOperation,VideoEditPlan,VideoMediaAsset,VideoToolchainStatus} from "../../../shared/types";
 interface Props{models:ModelRecord[];selectedModelId:string;thinking:string;initialPrompt?:string;}
@@ -36,7 +36,7 @@ export default function VideoEditorPanel({models,selectedModelId,thinking,initia
   catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
  };
  const seek=(time:number)=>{const video=videoRef.current;if(!video)return;video.currentTime=Math.max(0,Math.min(duration,time));setPlayhead(video.currentTime);};
- const seekFromTimeline=(event:React.MouseEvent<HTMLDivElement>)=>{
+ const seekFromTimeline=(event:MouseEvent<HTMLDivElement>)=>{
   if(!duration)return;const box=event.currentTarget.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(event.clientX-box.left)/box.width));seek(ratio*duration);
  };
  const askAI=async()=>{
