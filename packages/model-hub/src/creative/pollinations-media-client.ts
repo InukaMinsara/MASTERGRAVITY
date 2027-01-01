@@ -3,6 +3,15 @@ import type {CreativeModality} from "./types";
 import {PollinationsCatalog} from "./pollinations-catalog";
 import {InMemoryQuotaGuard,type QuotaGuard} from "../security/quota-guard";
 const BASE="https://gen.pollinations.ai";
+export interface AudioGenerationOptions {
+  music?: boolean;
+  duration?: number;
+  seconds?: number;
+  steps?: number;
+  instrumental?: boolean;
+  negativePrompt?: string;
+  seed?: number;
+}
 type Job={id?:string;job_id?:string;status?:string;url?:string;result_url?:string;output_url?:string;result?:{url?:string};error?:string|{message?:string}};
 export class PollinationsMediaClient{
   constructor(private readonly secrets:SecretStore,private readonly catalog:PollinationsCatalog,private readonly quota:QuotaGuard=new InMemoryQuotaGuard()){}
@@ -60,9 +69,25 @@ export class PollinationsMediaClient{
     await this.assertFree("video",modelId);
     return this.quota.runPollinations(modelId,()=>this.videoJob(prompt,modelId,duration));
   }
-  async generateAudio(text:string,modelId:string,voice?:string){
+  async generateAudio(text:string,modelId:string,voice?:string,options:AudioGenerationOptions={}){
     await this.assertFree("audio",modelId);
-    return this.quota.runPollinations(modelId,()=>this.binary(BASE+"/v1/audio/speech","POST",JSON.stringify({model:modelId,input:text,...(voice?{voice}:{}),response_format:"mp3"})));
+    if(!text.trim())throw new Error("Audio prompt or text cannot be empty.");
+    const duration=options.duration===undefined?undefined:Math.max(3,Math.min(300,Math.round(options.duration)));
+    const seconds=options.seconds===undefined?undefined:Math.max(1,Math.min(380,Math.round(options.seconds)));
+    const steps=options.steps===undefined?undefined:Math.max(1,Math.min(100,Math.round(options.steps)));
+    const body={
+      model:modelId,
+      input:text,
+      ...(voice&&!options.music?{voice}:{}),
+      ...(!options.music?{response_format:"mp3"}:{}),
+      ...(duration===undefined?{}:{duration}),
+      ...(seconds===undefined?{}:{seconds}),
+      ...(steps===undefined?{}:{steps}),
+      ...(options.instrumental===undefined?{}:{instrumental:options.instrumental}),
+      ...(options.negativePrompt?{negative_prompt:options.negativePrompt}:{}),
+      ...(options.seed===undefined?{}:{seed:options.seed})
+    };
+    return this.quota.runPollinations(modelId,()=>this.binary(BASE+"/v1/audio/speech","POST",JSON.stringify(body)));
   }
   async transcribeAudio(audio:Blob,filename:string,modelId:string){
     await this.assertFree("audio",modelId);

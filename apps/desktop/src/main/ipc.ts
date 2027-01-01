@@ -276,8 +276,17 @@ export function registerIpcHandlers(window:BrowserWindow):void{
    return saveMedia(result.data,result.contentType,"3d-model",modelId||"sandflow/sand3d-instant-v1","Pollinations");
   }
   if(modality==="audio"){
-   const result=await current.media.generateAudio(prompt,modelId,request.voice?String(request.voice):undefined);
-   return saveMedia(result.data,result.contentType,"audio",modelId,"Pollinations");
+   const rawOptions=request.audioOptions&&typeof request.audioOptions==="object"?request.audioOptions as Record<string,unknown>:{};
+   const result=await current.media.generateAudio(prompt,modelId,request.voice?String(request.voice):undefined,{
+    music:rawOptions.music===true,
+    duration:typeof rawOptions.duration==="number"?rawOptions.duration:undefined,
+    seconds:typeof rawOptions.seconds==="number"?rawOptions.seconds:undefined,
+    steps:typeof rawOptions.steps==="number"?rawOptions.steps:undefined,
+    instrumental:typeof rawOptions.instrumental==="boolean"?rawOptions.instrumental:undefined,
+    negativePrompt:typeof rawOptions.negativePrompt==="string"?rawOptions.negativePrompt:undefined,
+    seed:typeof rawOptions.seed==="number"?rawOptions.seed:undefined
+   });
+   return saveMedia(result.data,result.contentType,rawOptions.music===true?"music":"audio",modelId,"Pollinations");
   }
   throw new Error("Unsupported creative modality.");
  });
