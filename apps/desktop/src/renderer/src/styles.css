@@ -307,3 +307,29 @@ kbd { border: 1px solid #344052; border-bottom-width: 2px; border-radius: 4px; p
   .top-action span { display: none; }
   .creative-layout { grid-template-columns: minmax(360px, 1fr) 260px; }
 }
+
+
+/* User-approved agent proposals */
+.tool-approval-card{margin-top:10px;padding:11px;border:1px solid rgba(157,136,255,.23);border-radius:9px;background:linear-gradient(145deg,rgba(94,78,154,.12),rgba(20,27,37,.92));}
+.tool-approval-card.approved{border-color:rgba(76,221,160,.2);}
+.tool-approval-card.blocked{border-color:rgba(255,114,127,.2);}
+.tool-approval-heading{display:flex;align-items:center;gap:8px;}
+.tool-approval-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#b9aaff;background:rgba(151,130,255,.12);}
+.tool-approval-title{flex:1;min-width:0;}
+.tool-approval-title b{display:block;color:#d4dbea;font-size:10px;}
+.tool-approval-title small{display:block;margin-top:3px;color:#76849a;font:8px var(--mono);}
+.tool-state{flex-shrink:0;padding:4px 6px;border-radius:5px;font-size:8px;}
+.tool-state.pending{color:#d3bd7d;background:rgba(229,187,110,.08);border:1px solid rgba(229,187,110,.17);}
+.tool-state.approved{color:#69d7a9;background:rgba(76,221,160,.07);border:1px solid rgba(76,221,160,.17);}
+.tool-state.rejected{color:#ff929c;background:rgba(255,114,127,.07);border:1px solid rgba(255,114,127,.17);}
+.tool-approval-card>p{margin:8px 0 0;color:#a2afc2;font-size:9px;line-height:1.55;overflow-wrap:anywhere;}
+.tool-preview{max-height:190px;overflow:auto;margin:8px 0 0;padding:9px;border:1px solid var(--line);border-radius:6px;background:#0b1017;color:#b8c4d5;font:8px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;}
+.tool-approval-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.tool-approval-actions>span{display:flex;align-items:center;gap:5px;color:#9a8c6b;font-size:8px;}
+.tool-approval-actions>div{display:flex;gap:6px;}
+.tool-approve,.tool-reject{height:27px;padding:0 8px;border-radius:6px;display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;}
+.tool-approve{color:#d8ffeb;background:rgba(46,142,100,.32);border:1px solid rgba(76,221,160,.24);}
+.tool-reject{color:#ffb0b8;background:rgba(122,55,65,.2);border:1px solid rgba(255,114,127,.2);}
+.tool-result-summary{color:#8ebba8!important;overflow-wrap:anywhere;}
+.tool-completed,.tool-blocked{display:flex;align-items:center;gap:6px;margin-top:8px;color:#69d7a9;font-size:8px;}
+.tool-blocked{color:#ff929c;}
