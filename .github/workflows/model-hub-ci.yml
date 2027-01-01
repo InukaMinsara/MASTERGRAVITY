@@ -34,6 +34,27 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run package:win
+      - name: Verify Windows app bundle and installer
+        shell: pwsh
+        run: |
+          $required = @(
+            "out/main/index.js",
+            "out/preload/index.cjs",
+            "out/renderer/index.html"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) {
+              throw "Required Electron build output is missing: $path"
+            }
+          }
+          $installer = Get-ChildItem -Path "release" -Filter "*.exe" | Select-Object -First 1
+          if ($null -eq $installer) {
+            throw "NSIS installer was not created in release/"
+          }
+          if ($installer.Length -lt 10000000) {
+            throw "The installer is unexpectedly small ($($installer.Length) bytes)."
+          }
+          Write-Host "Verified installer: $($installer.FullName) ($($installer.Length) bytes)"
       - uses: actions/upload-artifact@v4
         with:
           name: MASTERGRAVITY-Windows-x64-Installer
