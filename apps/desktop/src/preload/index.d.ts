@@ -1,4 +1,4 @@
-import type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult} from "../shared/types";
+import type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult,GitStatus,GitDiff} from "../shared/types";
 export type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult};
 export interface MastergravityApi{
 openWorkspace():Promise<WorkspaceSnapshot|null>;
@@ -19,7 +19,7 @@ generateMedia(request:Record<string,unknown>):Promise<MediaOutput|{success:true;
 transcribeAudio(name:string,bytes:ArrayBuffer,modelId:string):Promise<{text?:string;[key:string]:unknown}>;
 startRealtime(modelId:string):Promise<{connected:true;modelId:string}>;
 sendRealtime(event:Record<string,unknown>):Promise<{sent:true}>;
-stopRealtime():Promise<{stopped:true}>;
+stopRealtime():Promise<{stopped:true}>;\ngitStatus():Promise<GitStatus>;\ngitDiff(path?:string):Promise<GitDiff>;\ngitLog():Promise<{code:number|null;stdout:string;stderr:string}>;\ngitBranches():Promise<{code:number|null;stdout:string;stderr:string}>;\ngitInit():Promise<{success:true;root:string;output:string}>;\ngitStage(paths:string[]):Promise<{success:true}>;\ngitStageAll():Promise<{success:true}>;\ngitUnstage(paths:string[]):Promise<{success:true}>;\ngitUnstageAll():Promise<{success:true}>;\ngitCommit(message:string):Promise<{success:true;output:string}>;\ngitPush():Promise<{success:true;output:string}>;
 openOutput(path:string):Promise<{success:true}>;
 onRealtimeMessage(callback:(message:string)=>void):()=>void;
 }

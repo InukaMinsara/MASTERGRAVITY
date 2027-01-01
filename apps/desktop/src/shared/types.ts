@@ -8,3 +8,7 @@ export interface MediaOutput{success:true;path:string;filename:string;contentTyp
 export interface PendingToolCall extends ToolCall{toolCallId:string;requestId:string;status:"pending"|"approved"|"rejected";reason?:string;resultSummary?:string;}
 export interface ChatResult{content:string;modelId:string;providerId:string;toolCalls:PendingToolCall[];}
 export interface ToolApprovalResult{requestId:string;toolCallId:string;name:string;result:string;}
+
+export interface GitChange{path:string;indexStatus:string;worktreeStatus:string;staged:boolean;unstaged:boolean;}
+export interface GitStatus{branch:string;upstream:string|null;ahead:number;behind:number;files:GitChange[];}
+export interface GitDiff{unstaged:string;staged:string;}

@@ -77,6 +77,40 @@ async function saveMedia(data:ArrayBuffer,contentType:string,name:string,modelId
  const result:{success:true;path:string;filename:string;contentType:string;size:number;modelId:string;provider:string;previewDataUrl?:string}={success:true,path,filename,contentType,size:buffer.byteLength,modelId,provider};
  await writeFile(path,buffer);if(preview&&buffer.byteLength<=8_000_000)result.previewDataUrl="data:"+contentType+";base64,"+buffer.toString("base64");return result;
 }
+function validateGitPaths(paths:unknown):string[]{
+ if(!Array.isArray(paths)||paths.length===0||paths.length>100)throw new Error("Select between 1 and 100 project files.");
+ return paths.map(value=>{
+  if(typeof value!=="string"||!value.trim()||value.length>1024||value.includes("\\0")||value.startsWith("/")||/^[A-Za-z]:[\\\\/]/.test(value)||value.split(/[\\\\/]/).includes(".."))throw new Error("Invalid workspace-relative Git path.");
+  return value;
+ });
+}
+async function runGit(args:string[],timeout=60_000){
+ const cwd=requireWorkspace();
+ try{
+  const result=await execFileAsync("git",args,{cwd,windowsHide:true,timeout,maxBuffer:8*1024*1024,
+   env:{...process.env,GIT_TERMINAL_PROMPT:"0",GIT_PAGER:"cat",GIT_CONFIG_NOSYSTEM:"1"}});
+  return {code:0,stdout:String(result.stdout??""),stderr:String(result.stderr??"")};
+ }catch(error){
+  const fail=error as NodeJS.ErrnoException&{stdout?:string|Buffer;stderr?:string|Buffer;code?:string|number};
+  return {code:typeof fail.code==="number"?fail.code:null,stdout:String(fail.stdout??""),stderr:String(fail.stderr??fail.message??"Git command failed.")};
+ }
+}
+function parseGitStatus(output:string){
+ const fields=output.split("\\0");
+ const header=fields.shift()??"";
+ const branchLine=header.startsWith("## ")?header.slice(3):"";
+ const tracking=branchLine.match(/^(.+?)\\.\\.\\.(.+?)(?: \\[ahead (\\d+)(?:, behind (\\d+))?\\])?$/);
+ const branchName=tracking?.[1]??branchLine.replace(/ \\[.*\\]$/,"");
+ const files:Array<{path:string;indexStatus:string;worktreeStatus:string;staged:boolean;unstaged:boolean}>=[];
+ for(let i=0;i<fields.length;i++){
+  const entry=fields[i]??"";if(entry.length<4)continue;
+  const indexStatus=entry[0]??" ",worktreeStatus=entry[1]??" ",path=entry.slice(3);
+  files.push({path,indexStatus,worktreeStatus,staged:indexStatus!==" "&&indexStatus!=="?",unstaged:worktreeStatus!==" "});
+  if(indexStatus==="R"||indexStatus==="C"||worktreeStatus==="R"||worktreeStatus==="C")i++;
+ }
+ return {branch:branchName,upstream:tracking?.[2]??null,ahead:Number(tracking?.[3]??0),behind:Number(tracking?.[4]??0),files};
+}
+
 export function registerIpcHandlers(window:BrowserWindow):void{
  activeWindow=window;if(handlersRegistered)return;handlersRegistered=true;
  ipcMain.handle("workspace:open",async()=>{if(!activeWindow||activeWindow.isDestroyed())throw new Error("Desktop window unavailable.");return workspace.open(activeWindow);});
@@ -84,6 +118,57 @@ export function registerIpcHandlers(window:BrowserWindow):void{
  ipcMain.handle("workspace:read",async(_e,path:string)=>workspace.read(path));
  ipcMain.handle("workspace:save",async(_e,path:string,content:string)=>{await workspace.save(path,content);return {success:true as const};});
  ipcMain.handle("workspace:create-file",async(_e,path:string)=>{await workspace.createFile(path);return {success:true as const,tree:await workspace.listTree()};});
+ ipcMain.handle("git:status",async()=>{
+  const result=await runGit(["status","--porcelain=v1","-z","--branch"]);
+  if(result.code!==0)throw new Error(result.stderr||"This folder is not a Git repository.");
+  return parseGitStatus(result.stdout);
+ });
+ ipcMain.handle("git:diff",async(_e,path?:string)=>{
+  const safe=path===undefined?[]:validateGitPaths([path]);
+  const unstaged=await runGit(["diff","--no-ext-diff","--unified=3","--",...safe]);
+  const staged=await runGit(["diff","--cached","--no-ext-diff","--unified=3","--",...safe]);
+  if(unstaged.code!==0||staged.code!==0)throw new Error(unstaged.stderr||staged.stderr||"Could not read Git diff.");
+  return {unstaged:unstaged.stdout.slice(0,250000),staged:staged.stdout.slice(0,250000)};
+ });
+ ipcMain.handle("git:log",async()=>runGit(["log","-12","--date=short","--pretty=format:%h%x09%ad%x09%s"]));
+ ipcMain.handle("git:branches",async()=>runGit(["branch","--list","--format=%(refname:short)"]));
+ ipcMain.handle("git:init",async()=>{
+  const root=requireWorkspace(),result=await runGit(["init"]);
+  if(result.code!==0)throw new Error(result.stderr||"Could not initialize Git.");
+  return {success:true as const,root,output:result.stdout+result.stderr};
+ });
+ ipcMain.handle("git:stage",async(_e,paths:unknown)=>{
+  const selected=validateGitPaths(paths),result=await runGit(["add","--",...selected]);
+  if(result.code!==0)throw new Error(result.stderr||"Could not stage selected files.");
+  return {success:true as const};
+ });
+ ipcMain.handle("git:stage-all",async()=>{
+  const result=await runGit(["add","--all"]);if(result.code!==0)throw new Error(result.stderr||"Could not stage changes.");
+  return {success:true as const};
+ });
+ ipcMain.handle("git:unstage",async(_e,paths:unknown)=>{
+  const selected=validateGitPaths(paths),result=await runGit(["restore","--staged","--",...selected]);
+  if(result.code!==0)throw new Error(result.stderr||"Could not unstage selected files.");
+  return {success:true as const};
+ });
+ ipcMain.handle("git:unstage-all",async()=>{
+  const result=await runGit(["reset","--mixed","HEAD"]);if(result.code!==0)throw new Error(result.stderr||"Could not unstage changes.");
+  return {success:true as const};
+ });
+ ipcMain.handle("git:commit",async(_e,message:string)=>{
+  if(typeof message!=="string"||!message.trim()||message.length>1000)throw new Error("Enter a commit message of 1–1000 characters.");
+  const status=await runGit(["diff","--cached","--quiet"]);
+  if(status.code===0)throw new Error("There are no staged changes to commit.");
+  if(status.code!==1)throw new Error(status.stderr||"Could not check staged changes.");
+  const result=await runGit(["commit","-m",message.trim()],120000);
+  if(result.code!==0)throw new Error(result.stderr||"Git commit failed.");
+  return {success:true as const,output:result.stdout+result.stderr};
+ });
+ ipcMain.handle("git:push",async()=>{
+  const result=await runGit(["push"],120000);
+  if(result.code!==0)throw new Error(result.stderr||"Git push failed. Check upstream branch and credentials.");
+  return {success:true as const,output:result.stdout+result.stderr};
+ });
  ipcMain.handle("terminal:run",async(_e,command:string,args:string[])=>{
   requireWorkspace();const allowed=new Set(["npm","pnpm","node","git","python","python3","pytest","npx"]);
   if(!allowed.has(command)||!Array.isArray(args)||args.length>80||args.some(arg=>typeof arg!=="string"||arg.length>2000))throw new Error("Command is not allowed by terminal policy.");
