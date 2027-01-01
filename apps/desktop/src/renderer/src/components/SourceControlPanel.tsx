@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {ArrowDownToLine,ArrowUpFromLine,Check,ChevronDown,GitBranch,GitCommit,GitPullRequest,Loader2,Plus,RefreshCw,RotateCcw,TerminalSquare,UploadCloud,X} from "lucide-react";
-import type {GitDiff,GitStatus} from "../../../shared/types";
+import type {GitChange,GitDiff,GitStatus} from "../../../shared/types";
 interface Props{workspaceOpen:boolean;}
 export default function SourceControlPanel({workspaceOpen}:Props){
  const [status,setStatus]=useState<GitStatus|null>(null),[log,setLog]=useState(""),[diff,setDiff]=useState<GitDiff|null>(null);
@@ -9,8 +9,8 @@ export default function SourceControlPanel({workspaceOpen}:Props){
   if(!workspaceOpen){setStatus(null);return;}
   setBusy(true);setError("");
   try{
-   const [s,l]=await Promise.all([window.mastergravity.gitStatus(),window.mastergravity.gitLog()]);
-   setStatus(s);setLog(l.code===0?l.stdout:"");setSelected(current=>current&&s.files.some(file=>file.path===current)?current:s.files[0]?.path??null);
+   const [s,l]:[GitStatus,{code:number|null;stdout:string;stderr:string}]=await Promise.all([window.mastergravity.gitStatus(),window.mastergravity.gitLog()]);
+   setStatus(s);setLog(l.code===0?l.stdout:"");setSelected(current=>current&&s.files.some((file:GitChange)=>file.path===current)?current:s.files[0]?.path??null);
   }catch(reason){setStatus(null);setError(reason instanceof Error?reason.message:String(reason));}
   finally{setBusy(false);}
  },[workspaceOpen]);
@@ -18,7 +18,7 @@ export default function SourceControlPanel({workspaceOpen}:Props){
  useEffect(()=>{
   if(!selected){setDiff(null);return;}
   let live=true;
-  window.mastergravity.gitDiff(selected).then(value=>{if(live)setDiff(value);}).catch(reason=>{if(live)setError(reason instanceof Error?reason.message:String(reason));});
+  window.mastergravity.gitDiff(selected).then((value:GitDiff)=>{if(live)setDiff(value);}).catch((reason:unknown)=>{if(live)setError(reason instanceof Error?reason.message:String(reason));});
   return()=>{live=false;};
  },[selected,status?.files.length,status?.files.find(file=>file.path===selected)?.indexStatus,status?.files.find(file=>file.path===selected)?.worktreeStatus]);
  const stagedCount=status?.files.filter(file=>file.staged).length??0;
