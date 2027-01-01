@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {ArrowUp,Check,ChevronDown,Clock3,Download,Film,FolderOpen,Layers3,Loader2,MessageSquare,Pause,Play,Plus,Scissors,Settings2,ShieldCheck,Sparkles,Video,Volume2,VolumeX,X,Zap} from "lucide-react";
-import type {ModelRecord} from "../../../../../packages/model-hub/src/types";
+import type {ModelRecord} from "../../../../../../packages/model-hub/src/types";
 import type {VideoEditOperation,VideoEditPlan,VideoMediaAsset,VideoToolchainStatus} from "../../../shared/types";
 interface Props{models:ModelRecord[];selectedModelId:string;onModelChange:(value:string)=>void;thinking:string;onThinkingChange:(value:string)=>void;initialPrompt?:string;}
 interface ChatLine{role:"user"|"assistant";text:string;operations?:VideoEditOperation[];}

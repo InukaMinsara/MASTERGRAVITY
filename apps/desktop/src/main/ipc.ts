@@ -311,7 +311,8 @@ export function registerIpcHandlers(window:BrowserWindow):void{
   const current=await getHub(),models=current.registry.getFreeModels(),requested=String(input.modelId??"");
   const selected=(requested?models.find(model=>model.id===requested):undefined)??models.find(model=>model.id==="z-ai/glm-5.3:free")??models.find(model=>model.providerId==="openrouter")??models[0];
   if(!selected)throw new Error("No eligible free chat model is available. Connect a provider and refresh the model catalogue.");
-  const adapter=current.registry.getAdapter(selected.providerId);if(!adapter)throw new Error("The selected model provider is unavailable.");
+  const adapter=current.registry.getAdapter(selected.providerId),provider=current.registry.getProviderConfig(selected.providerId);if(!adapter||!provider)throw new Error("The selected model provider is unavailable.");
+  await current.quota.reserve(selected,provider);
   const tier=String(input.thinking??"high");
   const desired=(["low","medium","high","max"].includes(tier)?tier:"high") as ThinkingEffort;
   const effort=selected.reasoningEfforts?.includes(desired)?desired:desired==="max"?(["max","high","medium","low"] as const).find(level=>selected.reasoningEfforts?.includes(level)):undefined;
