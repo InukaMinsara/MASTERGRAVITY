@@ -1,254 +1,190 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
-import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
-import { promisify } from "node:util";
+import {app,BrowserWindow,ipcMain,shell} from "electron";
+import {execFile} from "node:child_process";
+import {mkdir,writeFile} from "node:fs/promises";
+import {join,relative,resolve,sep} from "node:path";
+import {promisify} from "node:util";
+import {randomUUID} from "node:crypto";
 import WebSocket from "ws";
-import type { ProviderConfig, ChatMessage, ThinkingEffort } from "../../../../packages/model-hub/src/types";
-import { createDefaultModelHub } from "../../../../packages/model-hub/src/create-model-hub";
-import { DEFAULT_PROVIDERS } from "../../../../packages/model-hub/src/default-providers";
-import { DesktopSecretStore } from "./secret-store";
-import { SettingsStore, type DesktopSettings } from "./settings-store";
-import { WorkspaceService } from "./workspace";
-
-const execFileAsync = promisify(execFile);
-const secrets = new DesktopSecretStore();
-const settingsStore = new SettingsStore();
-const workspace = new WorkspaceService();
-let settings: DesktopSettings | null = null;
-let hub: ReturnType<typeof createDefaultModelHub> | null = null;
-let realtime: WebSocket | null = null;
-let activeWindow: BrowserWindow | null = null;
-let handlersRegistered = false;
-
-const providerSecretRefs: Record<string, string> = {
-  openrouter: "mastergravity.openrouter.api-key",
-  groq: "mastergravity.groq.api-key",
-  nvidia: "mastergravity.nvidia.api-key",
-  pollinations: "mastergravity.pollinations.api-key",
-  gemini: "mastergravity.gemini.api-key"
+import type {ProviderConfig,ChatMessage,ThinkingEffort,ToolDefinition,ToolCall} from "../../../../packages/model-hub/src/types";
+import {createDefaultModelHub} from "../../../../packages/model-hub/src/create-model-hub";
+import {DEFAULT_PROVIDERS} from "../../../../packages/model-hub/src/default-providers";
+import {DesktopSecretStore} from "./secret-store";
+import {SettingsStore,type DesktopSettings} from "./settings-store";
+import {WorkspaceService} from "./workspace";
+const execFileAsync=promisify(execFile),secrets=new DesktopSecretStore(),settingsStore=new SettingsStore(),workspace=new WorkspaceService();
+let settings:DesktopSettings|null=null,hub:ReturnType<typeof createDefaultModelHub>|null=null,realtime:WebSocket|null=null,activeWindow:BrowserWindow|null=null,handlersRegistered=false;
+const providerSecretRefs:Record<string,string>={
+openrouter:"mastergravity.openrouter.api-key",groq:"mastergravity.groq.api-key",nvidia:"mastergravity.nvidia.api-key",
+pollinations:"mastergravity.pollinations.api-key",gemini:"mastergravity.gemini.api-key"
 };
-
-async function getHub() {
-  if (!settings) settings = await settingsStore.load();
-  if (!hub) hub = createDefaultModelHub(secrets, settings.providers);
-  return hub;
+interface PendingAgentAction{requestId:string;toolCallId:string;name:string;args:Record<string,unknown>;workspaceRoot:string;reason:string;createdAt:number;}
+const pendingAgentActions=new Map<string,PendingAgentAction>();
+const AGENT_TOOLS:ToolDefinition[]=[
+{type:"function",function:{name:"list_project_files",description:"List files and folders in the currently open workspace. Read-only.",parameters:{type:"object",properties:{},additionalProperties:false}}},
+{type:"function",function:{name:"read_project_file",description:"Read a text file from the currently open workspace. Read-only.",parameters:{type:"object",properties:{path:{type:"string",description:"Workspace-relative file path."}},required:["path"],additionalProperties:false}}},
+{type:"function",function:{name:"propose_file_edit",description:"Propose replacing a text file with complete content. The user must approve before it changes.",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"},reason:{type:"string"}},required:["path","content","reason"],additionalProperties:false}}},
+{type:"function",function:{name:"create_project_file",description:"Propose creating a new file. The user must approve before it is created.",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"},reason:{type:"string"}},required:["path","content","reason"],additionalProperties:false}}}
+];
+function validateToolCall(call:ToolCall,root:string){
+ const requestId=randomUUID();
+ try{
+  const parsed:unknown=JSON.parse(call.arguments||"{}");
+  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("Arguments must be a JSON object.");
+  const args=parsed as Record<string,unknown>;
+  if(!["list_project_files","read_project_file","propose_file_edit","create_project_file"].includes(call.name))throw new Error("Tool is not available.");
+  if(call.name!=="list_project_files"){
+   if(typeof args.path!=="string"||!args.path.trim()||args.path.length>1024)throw new Error("Invalid workspace-relative path.");
+   if(args.path.startsWith("/")||/^[A-Za-z]:[\\/]/.test(args.path)||args.path.split(/[\\/]/).includes("..")||args.path.includes("\\0"))throw new Error("Absolute paths and path traversal are blocked.");
+  }
+  if(call.name==="propose_file_edit"||call.name==="create_project_file"){
+   if(typeof args.content!=="string"||args.content.length>2_000_000)throw new Error("Proposed content is missing or exceeds 2 MB.");
+   if(typeof args.reason!=="string"||!args.reason.trim()||args.reason.length>1000)throw new Error("A short reason is required.");
+  }
+  const action:PendingAgentAction={requestId,toolCallId:call.id,name:call.name,args,workspaceRoot:root,reason:typeof args.reason==="string"?args.reason:"Inspect workspace.",createdAt:Date.now()};
+  pendingAgentActions.set(requestId,action);
+  return {requestId,toolCallId:call.id,name:call.name,arguments:call.arguments,status:"pending" as const,reason:action.reason};
+ }catch(error){
+  return {requestId,toolCallId:call.id,name:call.name,arguments:call.arguments,status:"rejected" as const,reason:"Blocked before execution: "+(error instanceof Error?error.message:String(error))};
+ }
 }
-function requireWorkspace(): string {
-  const root = workspace.getRoot();
-  if (!root) throw new Error("Open a workspace before using this feature.");
-  return root;
+function flattenWorkspace(nodes:Awaited<ReturnType<WorkspaceService["listTree"]>>,output:string[]=[]):string[]{
+ for(const node of nodes){output.push((node.type==="directory"?"[folder] ":"")+node.path);if(node.children?.length)flattenWorkspace(node.children,output);if(output.length>=500)break;}
+ return output;
 }
-function safeOutputPath(input: string): string {
-  const outputRoot = join(app.getPath("downloads"), "MASTERGRAVITY");
-  const target = resolve(input);
-  const rel = relative(outputRoot, target);
-  if (rel === ".." || rel.startsWith(".." + sep)) throw new Error("File is outside the MASTERGRAVITY output folder.");
-  return target;
+async function executeApprovedAgentAction(action:PendingAgentAction):Promise<string>{
+ if(workspace.getRoot()!==action.workspaceRoot)throw new Error("Active workspace changed; approval invalidated.");
+ switch(action.name){
+  case "list_project_files":return flattenWorkspace(await workspace.listTree()).join("\n")||"(No visible files.)";
+  case "read_project_file":{
+   const result=await workspace.read(String(action.args.path));
+   return result.content.slice(0,60_000)+(result.content.length>60_000?"\n\n[Preview truncated at 60,000 characters.]":"");
+  }
+  case "propose_file_edit":await workspace.save(String(action.args.path),String(action.args.content));return "Approved and saved file edit: "+String(action.args.path);
+  case "create_project_file":{
+   const path=String(action.args.path);await workspace.createFile(path);await workspace.save(path,String(action.args.content));return "Approved and created file: "+path;
+  }
+  default:throw new Error("Unsupported agent action.");
+ }
 }
-async function saveMedia(data: ArrayBuffer, contentType: string, name: string, modelId: string, provider: string, preview = false) {
-  const outputRoot = join(app.getPath("downloads"), "MASTERGRAVITY");
-  await mkdir(outputRoot, { recursive: true });
-  const extension = contentType.includes("video") ? ".mp4"
-    : contentType.includes("audio") ? ".mp3"
-    : contentType.includes("gltf") || contentType.includes("glb") ? ".glb"
-    : contentType.includes("jpeg") ? ".jpg"
-    : contentType.includes("png") ? ".png" : ".bin";
-  const safeName = name.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-|-$/g, "").slice(0, 54) || "generated";
-  const filename = safeName + "-" + new Date().toISOString().replace(/[:.]/g, "-") + extension;
-  const path = join(outputRoot, filename);
-  const buffer = Buffer.from(data);
-  await writeFile(path, buffer);
-  const result: { success: true; path: string; filename: string; contentType: string; size: number; modelId: string; provider: string; previewDataUrl?: string } = {
-    success: true, path, filename, contentType, size: buffer.byteLength, modelId, provider
+async function getHub(){if(!settings)settings=await settingsStore.load();if(!hub)hub=createDefaultModelHub(secrets,settings.providers);return hub;}
+function requireWorkspace(){const root=workspace.getRoot();if(!root)throw new Error("Open a workspace before using this feature.");return root;}
+function safeOutputPath(input:string){const root=join(app.getPath("downloads"),"MASTERGRAVITY"),target=resolve(input),rel=relative(root,target);if(rel===".."||rel.startsWith(".."+sep))throw new Error("File is outside MASTERGRAVITY output folder.");return target;}
+async function saveMedia(data:ArrayBuffer,contentType:string,name:string,modelId:string,provider:string,preview=false){
+ const root=join(app.getPath("downloads"),"MASTERGRAVITY");await mkdir(root,{recursive:true});
+ const ext=contentType.includes("video")?".mp4":contentType.includes("audio")?".mp3":contentType.includes("gltf")||contentType.includes("glb")?".glb":contentType.includes("jpeg")?".jpg":contentType.includes("png")?".png":".bin";
+ const safeName=name.replace(/[^a-zA-Z0-9-_]+/g,"-").replace(/^-|-$/g,"").slice(0,54)||"generated";
+ const filename=safeName+"-"+new Date().toISOString().replace(/[:.]/g,"-")+ext,path=join(root,filename),buffer=Buffer.from(data);
+ const result:{success:true;path:string;filename:string;contentType:string;size:number;modelId:string;provider:string;previewDataUrl?:string}={success:true,path,filename,contentType,size:buffer.byteLength,modelId,provider};
+ await writeFile(path,buffer);if(preview&&buffer.byteLength<=8_000_000)result.previewDataUrl="data:"+contentType+";base64,"+buffer.toString("base64");return result;
+}
+export function registerIpcHandlers(window:BrowserWindow):void{
+ activeWindow=window;if(handlersRegistered)return;handlersRegistered=true;
+ ipcMain.handle("workspace:open",async()=>{if(!activeWindow||activeWindow.isDestroyed())throw new Error("Desktop window unavailable.");return workspace.open(activeWindow);});
+ ipcMain.handle("workspace:get",async()=>{const root=workspace.getRoot();return root?{root,tree:await workspace.listTree()}:null;});
+ ipcMain.handle("workspace:read",async(_e,path:string)=>workspace.read(path));
+ ipcMain.handle("workspace:save",async(_e,path:string,content:string)=>{await workspace.save(path,content);return {success:true as const};});
+ ipcMain.handle("workspace:create-file",async(_e,path:string)=>{await workspace.createFile(path);return {success:true as const,tree:await workspace.listTree()};});
+ ipcMain.handle("terminal:run",async(_e,command:string,args:string[])=>{
+  requireWorkspace();const allowed=new Set(["npm","pnpm","node","git","python","python3","pytest","npx"]);
+  if(!allowed.has(command)||!Array.isArray(args)||args.length>80||args.some(arg=>typeof arg!=="string"||arg.length>2000))throw new Error("Command is not allowed by terminal policy.");
+  try{const result=await execFileAsync(command,args,{cwd:requireWorkspace(),windowsHide:true,timeout:120_000,maxBuffer:4*1024*1024});return {code:0,stdout:String(result.stdout??""),stderr:String(result.stderr??"")};}
+  catch(error){const fail=error as NodeJS.ErrnoException&{stdout?:string|Buffer;stderr?:string|Buffer;code?:string|number};return {code:typeof fail.code==="number"?fail.code:null,stdout:String(fail.stdout??""),stderr:String(fail.stderr??fail.message??"Command failed.")};}
+ });
+ ipcMain.handle("settings:get",async()=>{if(!settings)settings=await settingsStore.load();return settings;});
+ ipcMain.handle("settings:save-provider",async(_e,input:Record<string,unknown>)=>{
+  if(!settings)settings=await settingsStore.load();const id=String(input.id??"");
+  if(!DEFAULT_PROVIDERS.some(p=>p.id===id))throw new Error("Unknown provider.");
+  const current=settings.providers.find(p=>p.id===id);if(!current)throw new Error("Provider config missing.");
+  const next:ProviderConfig={...current,enabled:Boolean(input.enabled),
+   ...(id==="groq"||id==="gemini"||id==="nvidia"?{freeTierConfirmed:Boolean(input.freeTierConfirmed)}:{}),
+   ...(input.limits&&typeof input.limits==="object"?{limits:{
+    requestsPerMinute:Math.max(1,Math.min(20,Number((input.limits as Record<string,unknown>).requestsPerMinute)||1)),
+    requestsPerDay:Math.max(1,Math.min(2000,Number((input.limits as Record<string,unknown>).requestsPerDay)||1))
+   }}:{})
   };
-  if (preview && buffer.byteLength <= 8_000_000) result.previewDataUrl = "data:" + contentType + ";base64," + buffer.toString("base64");
-  return result;
-}
-
-export function registerIpcHandlers(window: BrowserWindow): void {
-  activeWindow = window;
-  if (handlersRegistered) return;
-  handlersRegistered = true;
-
-  ipcMain.handle("workspace:open", async () => {
-    if (!activeWindow || activeWindow.isDestroyed()) throw new Error("The desktop window is unavailable.");
-    return workspace.open(activeWindow);
+  settings.providers=settings.providers.map(p=>p.id===id?next:p);await settingsStore.save(settings);hub=null;return next;
+ });
+ ipcMain.handle("secrets:set-provider-key",async(_e,providerId:string,key:string)=>{
+  const ref=providerSecretRefs[providerId];if(!ref||typeof key!=="string"||key.trim().length<8)throw new Error("Enter a valid API key.");
+  await secrets.setSecret(ref,key.trim());hub=null;return {success:true as const};
+ });
+ ipcMain.handle("secrets:has-provider-key",async(_e,providerId:string)=>{const ref=providerSecretRefs[providerId];return ref?secrets.hasSecret(ref):false;});
+ ipcMain.handle("models:refresh",async()=>{
+  const current=await getHub();
+  const [textResult,creativeResult]=await Promise.all([current.registry.refresh(),current.creativeCatalog.discoverAll()]);
+  return {models:current.registry.getFreeModels(),issues:textResult.issues,creativeModels:creativeResult.models,creativeIssues:creativeResult.issues};
+ });
+ ipcMain.handle("chat:send",async(_e,messages:ChatMessage[],thinking:string)=>{
+  const current=await getHub();
+  if(!Array.isArray(messages)||messages.length===0||messages.length>90)throw new Error("Invalid conversation payload.");
+  if(messages.some(m=>!m||!["system","user","assistant","tool"].includes(m.role)||typeof m.content!=="string"))throw new Error("Invalid conversation message.");
+  const root=workspace.getRoot(),effort=(thinking==="medium"?"high":["low","high","max"].includes(thinking)?thinking:"high") as ThinkingEffort;
+  const result=await current.executor.execute("coder",{messages,tools:root?AGENT_TOOLS:undefined,reasoningEffort:effort,maxTokens:4096});
+  return {content:result.content,modelId:result.modelId,providerId:result.providerId,toolCalls:result.toolCalls.slice(0,6).map(call=>validateToolCall(call,root??""))};
+ });
+ ipcMain.handle("agent-tool:approve",async(_e,requestId:string)=>{
+  const action=pendingAgentActions.get(requestId);if(!action)throw new Error("Tool approval is missing, expired or already used.");
+  if(Date.now()-action.createdAt>5*60_000){pendingAgentActions.delete(requestId);throw new Error("Proposal expired. Ask the agent for a fresh one.");}
+  if(workspace.getRoot()!==action.workspaceRoot){pendingAgentActions.delete(requestId);throw new Error("Active workspace changed; request a fresh proposal.");}
+  pendingAgentActions.delete(requestId);
+  const result=await executeApprovedAgentAction(action);
+  return {requestId,toolCallId:action.toolCallId,name:action.name,result};
+ });
+ ipcMain.handle("agent-tool:reject",async(_e,requestId:string)=>{
+  const action=pendingAgentActions.get(requestId);if(!action)throw new Error("Tool request is missing, expired or already used.");
+  pendingAgentActions.delete(requestId);
+  return {requestId,toolCallId:action.toolCallId,name:action.name,result:"The user rejected this proposed action. Do not claim it was executed."};
+ });
+ ipcMain.handle("creative:generate",async(_e,request:Record<string,unknown>)=>{
+  const current=await getHub(),modality=String(request.modality??""),prompt=String(request.prompt??""),modelId=String(request.modelId??"");
+  if(prompt.length>20_000)throw new Error("Prompt is too long.");
+  if(modality==="embedding"){
+   const result=await current.embeddings.embed(prompt);
+   const payload=result.result as {embeddings?:number[][];data?:Array<{embedding?:number[]}>};
+   const vector=payload?.embeddings?.[0]??payload?.data?.[0]?.embedding;
+   return {success:true as const,embedding:{provider:result.provider,modelId:result.modelId,dimensions:vector?.length??0,preview:vector?.slice(0,12)??[]},modelId:result.modelId,provider:result.provider};
+  }
+  if(modality==="image"){
+   const result=await current.media.generateImage(prompt,modelId||"black-forest-labs/flux.1-schnell",Math.max(512,Math.min(1536,Number(request.width)||1024)),Math.max(512,Math.min(1536,Number(request.height)||1024)));
+   return saveMedia(result.data,result.contentType,"image",modelId||"black-forest-labs/flux.1-schnell","Pollinations",true);
+  }
+  if(modality==="video"){
+   if(modelId==="nvidia/cosmos3-nano"){
+    const result=await current.cosmosVideo.generateVideo(prompt,{resolution:"480_16_9",numFrames:Math.max(25,Math.min(197,Number(request.numFrames)||25)),fps:Math.max(1,Math.min(60,Number(request.fps)||24))});
+    return saveMedia(result.data,result.contentType,"cosmos3-nano-video",result.modelId,"NVIDIA");
+   }
+   const result=await current.media.generateVideo(prompt,modelId,Math.max(1,Math.min(20,Number(request.durationSeconds)||5)));
+   return saveMedia(result.data,result.contentType,"video",modelId,"Pollinations");
+  }
+  if(modality==="3d"){
+   const result=await current.media.generate3dFromImage(String(request.imageUrl??""),modelId||"sandflow/sand3d-instant-v1");
+   return saveMedia(result.data,result.contentType,"3d-model",modelId||"sandflow/sand3d-instant-v1","Pollinations");
+  }
+  if(modality==="audio"){
+   const result=await current.media.generateAudio(prompt,modelId,request.voice?String(request.voice):undefined);
+   return saveMedia(result.data,result.contentType,"audio",modelId,"Pollinations");
+  }
+  throw new Error("Unsupported creative modality.");
+ });
+ ipcMain.handle("creative:transcribe",async(_e,name:string,bytes:ArrayBuffer,modelId:string)=>{
+  const current=await getHub();return current.media.transcribeAudio(new Blob([bytes]),name,modelId);
+ });
+ ipcMain.handle("creative:open-output",async(_e,path:string)=>{
+  const message=await shell.openPath(safeOutputPath(path));if(message)throw new Error(message);return {success:true as const};
+ });
+ ipcMain.handle("realtime:start",async(_e,modelId:string)=>{
+  const current=await getHub();if(realtime)realtime.close();
+  const config=await current.media.buildRealtimeSession(modelId),socket=new WebSocket(config.url,{headers:config.headers});realtime=socket;
+  await new Promise<void>((resolveOpen,reject)=>{
+   const timer=setTimeout(()=>reject(new Error("Realtime connection timed out.")),20_000);
+   socket.once("open",()=>{clearTimeout(timer);resolveOpen();});socket.once("error",error=>{clearTimeout(timer);reject(error);});
   });
-  ipcMain.handle("workspace:get", async () => {
-    const root = workspace.getRoot();
-    return root ? { root, tree: await workspace.listTree() } : null;
-  });
-  ipcMain.handle("workspace:read", async (_event, path: string) => workspace.read(path));
-  ipcMain.handle("workspace:save", async (_event, path: string, content: string) => {
-    await workspace.save(path, content);
-    return { success: true as const };
-  });
-  ipcMain.handle("workspace:create-file", async (_event, path: string) => {
-    await workspace.createFile(path);
-    return { success: true as const, tree: await workspace.listTree() };
-  });
-
-  ipcMain.handle("terminal:run", async (_event, command: string, args: string[]) => {
-    requireWorkspace();
-    const allowed = new Set(["npm", "pnpm", "node", "git", "python", "python3", "pytest", "npx"]);
-    if (!allowed.has(command) || !Array.isArray(args) || args.length > 80 || args.some(arg => typeof arg !== "string" || arg.length > 2000)) {
-      throw new Error("Command is not allowed by the integrated terminal policy.");
-    }
-    try {
-      const result = await execFileAsync(command, args, {
-        cwd: requireWorkspace(), windowsHide: true, timeout: 120_000, maxBuffer: 4 * 1024 * 1024
-      });
-      return { code: 0, stdout: String(result.stdout ?? ""), stderr: String(result.stderr ?? "") };
-    } catch (error) {
-      const failure = error as NodeJS.ErrnoException & { stdout?: string | Buffer; stderr?: string | Buffer; code?: string | number };
-      return {
-        code: typeof failure.code === "number" ? failure.code : null,
-        stdout: String(failure.stdout ?? ""),
-        stderr: String(failure.stderr ?? failure.message ?? "Command failed.")
-      };
-    }
-  });
-
-  ipcMain.handle("settings:get", async () => {
-    if (!settings) settings = await settingsStore.load();
-    return settings;
-  });
-  ipcMain.handle("settings:save-provider", async (_event, input: Record<string, unknown>) => {
-    if (!settings) settings = await settingsStore.load();
-    const id = String(input.id ?? "");
-    if (!DEFAULT_PROVIDERS.some(provider => provider.id === id)) throw new Error("Unknown provider.");
-    const current = settings.providers.find(provider => provider.id === id);
-    if (!current) throw new Error("Provider configuration is missing.");
-    const next: ProviderConfig = {
-      ...current,
-      enabled: Boolean(input.enabled),
-      ...(id === "groq" || id === "gemini" || id === "nvidia"
-        ? { freeTierConfirmed: Boolean(input.freeTierConfirmed) } : {}),
-      ...(input.limits && typeof input.limits === "object" ? {
-        limits: {
-          requestsPerMinute: Math.max(1, Math.min(20, Number((input.limits as Record<string, unknown>).requestsPerMinute) || 1)),
-          requestsPerDay: Math.max(1, Math.min(2000, Number((input.limits as Record<string, unknown>).requestsPerDay) || 1))
-        }
-      } : {})
-    };
-    settings.providers = settings.providers.map(provider => provider.id === id ? next : provider);
-    await settingsStore.save(settings);
-    hub = null;
-    return next;
-  });
-
-  ipcMain.handle("secrets:set-provider-key", async (_event, providerId: string, key: string) => {
-    const reference = providerSecretRefs[providerId];
-    if (!reference || typeof key !== "string" || key.trim().length < 8) throw new Error("Enter a valid API key.");
-    await secrets.setSecret(reference, key.trim());
-    hub = null;
-    return { success: true as const };
-  });
-  ipcMain.handle("secrets:has-provider-key", async (_event, providerId: string) => {
-    const reference = providerSecretRefs[providerId];
-    return reference ? secrets.hasSecret(reference) : false;
-  });
-
-  ipcMain.handle("models:refresh", async () => {
-    const currentHub = await getHub();
-    const [textResult, creativeResult] = await Promise.all([
-      currentHub.registry.refresh(), currentHub.creativeCatalog.discoverAll()
-    ]);
-    return {
-      models: currentHub.registry.getFreeModels(),
-      issues: textResult.issues,
-      creativeModels: creativeResult.models,
-      creativeIssues: creativeResult.issues
-    };
-  });
-
-  ipcMain.handle("chat:send", async (_event, messages: ChatMessage[], thinking: string) => {
-    const currentHub = await getHub();
-    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) throw new Error("Invalid conversation payload.");
-    const effort = (["low", "medium", "high", "max"].includes(thinking) ? thinking : "high") as ThinkingEffort;
-    const result = await currentHub.executor.execute("coder", { messages, reasoningEffort: effort, maxTokens: 4096 });
-    return { content: result.content, modelId: result.modelId, providerId: result.providerId, toolCalls: result.toolCalls };
-  });
-
-  ipcMain.handle("creative:generate", async (_event, request: Record<string, unknown>) => {
-    const currentHub = await getHub();
-    const modality = String(request.modality ?? "");
-    const prompt = String(request.prompt ?? "");
-    const modelId = String(request.modelId ?? "");
-    if (prompt.length > 20_000) throw new Error("Prompt is too long.");
-    if (modality === "embedding") {
-      const result = await currentHub.embeddings.embed(prompt);
-      const payload = result.result as { embeddings?: number[][]; data?: Array<{ embedding?: number[] }> };
-      const vector = payload?.embeddings?.[0] ?? payload?.data?.[0]?.embedding;
-      return { success: true as const, embedding: { provider: result.provider, modelId: result.modelId, dimensions: vector?.length ?? 0, preview: vector?.slice(0, 12) ?? [] }, modelId: result.modelId, provider: result.provider };
-    }
-    if (modality === "image") {
-      const result = await currentHub.media.generateImage(prompt, modelId || "black-forest-labs/flux.1-schnell",
-        Math.max(512, Math.min(1536, Number(request.width) || 1024)),
-        Math.max(512, Math.min(1536, Number(request.height) || 1024)));
-      return saveMedia(result.data, result.contentType, "image", modelId || "black-forest-labs/flux.1-schnell", "Pollinations", true);
-    }
-    if (modality === "video") {
-      if (modelId === "nvidia/cosmos3-nano") {
-        const result = await currentHub.cosmosVideo.generateVideo(prompt, {
-          resolution: (String(request.resolution || "480_16_9") as "480_16_9"),
-          numFrames: Math.max(25, Math.min(197, Number(request.numFrames) || 25)),
-          fps: Math.max(1, Math.min(60, Number(request.fps) || 24))
-        });
-        return saveMedia(result.data, result.contentType, "cosmos3-nano-video", result.modelId, "NVIDIA");
-      }
-      const result = await currentHub.media.generateVideo(prompt, modelId, Math.max(1, Math.min(20, Number(request.durationSeconds) || 5)));
-      return saveMedia(result.data, result.contentType, "video", modelId, "Pollinations");
-    }
-    if (modality === "3d") {
-      const imageUrl = String(request.imageUrl ?? "");
-      const result = await currentHub.media.generate3dFromImage(imageUrl, modelId || "sandflow/sand3d-instant-v1");
-      return saveMedia(result.data, result.contentType, "3d-model", modelId || "sandflow/sand3d-instant-v1", "Pollinations");
-    }
-    if (modality === "audio") {
-      const result = await currentHub.media.generateAudio(prompt, modelId, request.voice ? String(request.voice) : undefined);
-      return saveMedia(result.data, result.contentType, "audio", modelId, "Pollinations");
-    }
-    throw new Error("Unsupported creative modality.");
-  });
-
-  ipcMain.handle("creative:transcribe", async (_event, name: string, bytes: ArrayBuffer, modelId: string) => {
-    const currentHub = await getHub();
-    return currentHub.media.transcribeAudio(new Blob([bytes]), name, modelId);
-  });
-  ipcMain.handle("creative:open-output", async (_event, path: string) => {
-    const target = safeOutputPath(path);
-    const message = await shell.openPath(target);
-    if (message) throw new Error(message);
-    return { success: true as const };
-  });
-
-  ipcMain.handle("realtime:start", async (_event, modelId: string) => {
-    const currentHub = await getHub();
-    if (realtime) realtime.close();
-    const config = await currentHub.media.buildRealtimeSession(modelId);
-    const socket = new WebSocket(config.url, { headers: config.headers });
-    realtime = socket;
-    await new Promise<void>((resolveOpen, reject) => {
-      const timer = setTimeout(() => reject(new Error("Realtime connection timed out.")), 20_000);
-      socket.once("open", () => { clearTimeout(timer); resolveOpen(); });
-      socket.once("error", error => { clearTimeout(timer); reject(error); });
-    });
-    socket.on("message", data => {
-      if (activeWindow && !activeWindow.isDestroyed()) activeWindow.webContents.send("realtime:message", data.toString());
-    });
-    socket.on("close", () => { if (realtime === socket) realtime = null; });
-    return { connected: true as const, modelId };
-  });
-  ipcMain.handle("realtime:send", async (_event, event: Record<string, unknown>) => {
-    if (!realtime || realtime.readyState !== WebSocket.OPEN) throw new Error("Realtime session is not connected.");
-    realtime.send(JSON.stringify(event));
-    return { sent: true as const };
-  });
-  ipcMain.handle("realtime:stop", async () => {
-    if (realtime) realtime.close();
-    realtime = null;
-    return { stopped: true as const };
-  });
+  socket.on("message",data=>{if(activeWindow&&!activeWindow.isDestroyed())activeWindow.webContents.send("realtime:message",data.toString());});
+  socket.on("close",()=>{if(realtime===socket)realtime=null;});
+  return {connected:true as const,modelId};
+ });
+ ipcMain.handle("realtime:send",async(_e,event:Record<string,unknown>)=>{
+  if(!realtime||realtime.readyState!==WebSocket.OPEN)throw new Error("Realtime session is not connected.");realtime.send(JSON.stringify(event));return {sent:true as const};
+ });
+ ipcMain.handle("realtime:stop",async()=>{if(realtime)realtime.close();realtime=null;return {stopped:true as const};});
 }
