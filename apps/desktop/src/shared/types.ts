@@ -5,6 +5,6 @@ export interface WorkspaceSnapshot{root:string;tree:WorkspaceNode[];}
 export interface DesktopSettings{providers:ProviderConfig[];theme:"midnight"|"graphite";defaultThinking:"low"|"medium"|"high"|"max";autoRefreshModels:boolean;}
 export interface ModelRefreshResult{models:ModelRecord[];issues:DiscoveryIssue[];creativeModels:CreativeModel[];creativeIssues:Array<{modality:CreativeModality;message:string}>;}
 export interface MediaOutput{success:true;path:string;filename:string;contentType:string;size:number;previewDataUrl?:string;modelId:string;provider:string;}
-export interface PendingToolCall extends ToolCall{requestId:string;status:"pending"|"approved"|"rejected";reason?:string;resultSummary?:string;}
+export interface PendingToolCall extends ToolCall{toolCallId:string;requestId:string;status:"pending"|"approved"|"rejected";reason?:string;resultSummary?:string;}
 export interface ChatResult{content:string;modelId:string;providerId:string;toolCalls:PendingToolCall[];}
 export interface ToolApprovalResult{requestId:string;toolCallId:string;name:string;result:string;}

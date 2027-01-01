@@ -50,7 +50,7 @@ try{
 const live=models.find(item=>item.modality==="realtime"&&item.providerId==="pollinations"&&item.free);
 if(!live)throw new Error("No realtime model is listed in Pollinations' live free catalogue.");
 await window.mastergravity.startRealtime(live.id);setRealtimeConnected(true);setNotice("Connected: "+live.id);
-const dispose=window.mastergravity.onRealtimeMessage(message=>setRealtimeLog(current=>[...current,message].slice(-60)));
+const dispose=window.mastergravity.onRealtimeMessage((message:string)=>setRealtimeLog(current=>[...current,message].slice(-60)));
 window.addEventListener("beforeunload",dispose,{once:true});
 }catch(reason){setError(reason instanceof Error?reason.message:String(reason));}finally{setBusy(false);}
 };
