@@ -1,11 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "jsx": "react-jsx",
-    "types": ["node", "react", "react-dom"],
-    "allowSyntheticDefaultImports": true,
-    "resolveJsonModule": true
-  },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "../../electron.vite.config.ts"]
+ "extends":"../../tsconfig.base.json",
+ "compilerOptions":{"noEmit":true,"jsx":"react-jsx","types":["node","react","react-dom"],"allowSyntheticDefaultImports":true,"resolveJsonModule":true},
+ "include":["src/**/*.ts","src/**/*.tsx","src/**/*.d.ts","../../electron.vite.config.ts"]
 }
