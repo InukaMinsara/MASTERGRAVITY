@@ -1,6 +1,7 @@
 import type {ModelRecord,ProviderConfig} from "../types";
 import {assertTrustedEndpoint} from "../providers/provider-base";
 export class FreeOnlyPolicyError extends Error{constructor(message:string){super(message);this.name="FreeOnlyPolicyError";}}
+const NVIDIA_FREE_MODELS=new Set(["nvidia/nemotron-3.5-super-vl-120b-a12b"]);
 export function isLoopbackUrl(value:string):boolean{
   try{const host=new URL(value).hostname.toLowerCase();return host==="localhost"||host==="127.0.0.1"||host==="::1"||host==="[::1]";}catch{return false;}
 }
@@ -12,13 +13,10 @@ export function isFreeOnlyEligible(model:ModelRecord,provider:ProviderConfig):bo
   if(provider.kind==="openrouter")return model.id.endsWith(":free")&&model.freeStatus==="verified-free"&&zeroPrice;
   if(provider.kind==="pollinations")return model.freeStatus==="verified-free"&&zeroPrice;
   if(provider.kind==="ollama"||provider.kind==="lmstudio")return model.local&&model.freeStatus==="verified-free";
-  if(provider.kind==="nvidia"){
-    return model.freeStatus==="verified-free"&&zeroPrice&&(provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
-  }
-  if(provider.kind==="groq"||provider.kind==="gemini"){
-    return model.freeStatus==="attested-free"&&zeroPrice&&provider.freeTierConfirmed===true&&
-      (provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
-  }
+  if(provider.kind==="nvidia")return NVIDIA_FREE_MODELS.has(model.id)&&model.freeStatus==="verified-free"&&zeroPrice&&provider.freeTierConfirmed===true&&
+    (provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
+  if(provider.kind==="groq"||provider.kind==="gemini")return model.freeStatus==="attested-free"&&zeroPrice&&provider.freeTierConfirmed===true&&
+    (provider.limits?.requestsPerMinute??0)>0&&(provider.limits?.requestsPerDay??0)>0;
   return false;
 }
 function defaultBaseUrl(kind:ProviderConfig["kind"]):string{

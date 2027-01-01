@@ -36,16 +36,17 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
       const id=asString(item.id),local=this.config.kind==="lmstudio",polli=this.config.kind==="pollinations";
       const ownerConfirmed=this.config.freeTierConfirmed===true&&(this.config.limits?.requestsPerMinute??0)>0&&(this.config.limits?.requestsPerDay??0)>0;
       const attestedGroq=ownerConfirmed&&GROQ_FREE_PLAN_MODELS.has(id);
-      const attestedNvidia=ownerConfirmed&&NVIDIA_FREE_ENDPOINT_MODELS.has(id);
+      const verifiedNvidia=this.config.kind==="nvidia"&&NVIDIA_FREE_ENDPOINT_MODELS.has(id);
       const input=item.pricing?.prompt===undefined?undefined:asNumber(item.pricing.prompt)*1_000_000;
       const output=item.pricing?.completion===undefined?undefined:asNumber(item.pricing.completion)*1_000_000;
       const pricingZero=(input===undefined||input===0)&&(output===undefined||output===0);
+      const pollinationsFree=polli&&pricingZero;
       return {
         id,name:id,providerId:this.config.id,providerKind:this.config.kind,contextWindow:asNumber(item.context_window??item.context_length),
         capabilities:{tools:Boolean(item.supported_parameters?.includes("tools")||item.capabilities?.includes("tool_calling")||KNOWN_TOOLS.has(id)),vision:Boolean(item.capabilities?.includes("vision")||KNOWN_VISION.has(id)),structuredOutput:Boolean(item.supported_parameters?.includes("response_format")||KNOWN_TOOLS.has(id)),streaming:true},
         pricing:{...(input===undefined?{}:{inputUsdPerMillion:input}),...(output===undefined?{}:{outputUsdPerMillion:output})},
-        freeStatus:local?"verified-free":polli&&pricingZero?"verified-free":attestedGroq||attestedNvidia?"attested-free":"unknown",
-        freeReason:local?"Local LM Studio inference.":polli&&pricingZero?"Returned by Pollinations' free=true Quest-eligible catalogue.":attestedGroq?"Groq free-plan model with owner confirmation and local caps.":attestedNvidia?"NVIDIA free-endpoint model with owner confirmation and local caps.":"No verified no-billing entitlement for this model.",
+        freeStatus:local||pollinationsFree||verifiedNvidia?"verified-free":attestedGroq?"attested-free":"unknown",
+        freeReason:local?"Local LM Studio inference.":pollinationsFree?"Returned by Pollinations' live free=true catalogue; positive eligible balance may still be required.":verifiedNvidia?"Official NVIDIA free serverless endpoint model; Trial Terms opt-in and local caps are still required.":attestedGroq?"Groq free-plan model with owner confirmation and local caps.":"No verified no-billing entitlement for this model.",
         local,lastSeenAt:Date.now(),...(REASONING[id]?{reasoningEfforts:REASONING[id]}:{})
       };
     });
@@ -55,15 +56,23 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
     const liveModel=(await this.discoverModels()).find(model=>model.id===request.modelId);
     if(!liveModel)throw new Error(this.config.kind+" model is not in the live catalogue.");
     assertFreeOnlyEligible(liveModel,this.config);
-    if(request.reasoningEffort&&request.reasoningEffort!=="none"&&!liveModel.reasoningEfforts?.includes(request.reasoningEffort)){
+    if(request.reasoningEffort&&request.reasoningEffort!=="none"&&liveModel.reasoningEfforts?.length&&!liveModel.reasoningEfforts.includes(request.reasoningEffort)){
       throw new Error("Model does not support the requested reasoning effort.");
     }
     const local=this.config.kind==="lmstudio",headers:Record<string,string>={"Content-Type":"application/json"};
     if(!local)headers.Authorization="Bearer "+await readSecret(this.config,this.secrets);
     const body:Record<string,unknown>={model:request.modelId,messages:request.messages,temperature:request.temperature,max_tokens:request.maxTokens,tools:request.tools,stream:false};
     if(request.reasoningEffort&&request.reasoningEffort!=="none"){
-      if(this.config.kind==="groq"||this.config.kind==="pollinations"||this.config.kind==="nvidia")body.reasoning_effort=request.reasoningEffort;
-      else body.reasoning={effort:request.reasoningEffort};
+      if(this.config.kind==="nvidia"){
+        // NVIDIA Nemotron uses chat_template_kwargs.enable_thinking, not reasoning_effort.
+        body.extra_body={chat_template_kwargs:{enable_thinking:true}};
+      }else if(this.config.kind==="groq"||this.config.kind==="pollinations"){
+        body.reasoning_effort=request.reasoningEffort;
+      }else if(this.config.kind==="lmstudio"){
+        // Local runtimes may ignore unsupported reasoning controls; never send a guessed schema.
+      }
+    }else if(this.config.kind==="nvidia"){
+      body.extra_body={chat_template_kwargs:{enable_thinking:false}};
     }
     const payload=await requestJson<Completion>(endpoint(this.baseUrl,"chat/completions"),{method:"POST",headers,body:JSON.stringify(body),signal:request.signal},this.config.kind);
     const msg=payload.choices?.[0]?.message,content=Array.isArray(msg?.content)?msg.content.map(p=>p.text??"").join(""):asString(msg?.content);

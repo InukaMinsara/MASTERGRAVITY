@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    {"path": "./packages/model-hub/tsconfig.json"},
+    {"path": "./apps/desktop/tsconfig.json"}
+  ]
+}

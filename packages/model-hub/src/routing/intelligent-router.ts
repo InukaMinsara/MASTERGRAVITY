@@ -2,10 +2,7 @@ import type {AgentAssignment,AgentProfile,AgentRole,ModelRecord,RankedModel,Thin
 import {ModelRegistry} from "../registry/model-registry";
 import {DEFAULT_AGENT_PROFILES} from "./agent-profiles";
 import {isFreeOnlyEligible} from "../security/free-only";
-export interface RouteOptions{
-  assignment?:AgentAssignment;minimumContextWindow?:number;
-  requiredCapabilities?:Partial<ModelRecord["capabilities"]>;reasoningEffort?:ThinkingEffort;
-}
+export interface RouteOptions{assignment?:AgentAssignment;minimumContextWindow?:number;requiredCapabilities?:Partial<ModelRecord["capabilities"]>;reasoningEffort?:ThinkingEffort;}
 export class IntelligentRouter{
   constructor(private readonly registry:ModelRegistry,private readonly profiles:Record<AgentRole,AgentProfile>=DEFAULT_AGENT_PROFILES){}
   rank(role:AgentRole,options:RouteOptions={}):RankedModel[]{
@@ -19,8 +16,9 @@ export class IntelligentRouter{
       if(model.contextWindow===0&&!model.local)continue;
       if(Object.entries(required).some(([key,value])=>value===true&&model.capabilities[key as keyof typeof model.capabilities]!==true))continue;
       const requested=options.reasoningEffort??assignment?.reasoningEffort;
-      if(requested&&requested!=="none"&&!model.reasoningEfforts?.includes(requested))continue;
-      if(requested==="none"&&model.reasoningEfforts&&!model.reasoningEfforts.includes("none"))continue;
+      // Local models with unknown reasoning metadata remain eligible; unsupported effort is omitted at execution.
+      if(requested&&requested!=="none"&&model.reasoningEfforts?.length&&!model.reasoningEfforts.includes(requested))continue;
+      if(requested==="none"&&model.reasoningEfforts?.length&&!model.reasoningEfforts.includes("none"))continue;
       let score=100,reasons=["Passed live free-only eligibility"];
       const preference=profile.preferredProviderKinds.indexOf(model.providerKind);
       if(preference>=0){score+=Math.max(0,20-preference*3);reasons.push("Preferred provider for "+role);}

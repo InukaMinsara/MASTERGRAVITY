@@ -1,11 +1,11 @@
-name: MASTERGRAVITY Model Hub CI
+name: MASTERGRAVITY CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 jobs:
-  model-hub:
+  desktop-and-model-hub:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,3 +15,4 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build

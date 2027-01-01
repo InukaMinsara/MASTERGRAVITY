@@ -1,0 +1,52 @@
+import { app, BrowserWindow, shell } from "electron";
+import { join } from "node:path";
+import { registerIpcHandlers } from "./ipc";
+
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1680,
+    height: 1020,
+    minWidth: 1120,
+    minHeight: 720,
+    backgroundColor: "#0b0d12",
+    title: "MASTERGRAVITY",
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+
+  registerIpcHandlers(mainWindow);
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://")) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+    mainWindow.webContents.openDevTools({ mode: "detach" });
+  } else {
+    void mainWindow.loadFile(join(__dirname, "../renderer/index.html"));
+  }
+
+  mainWindow.on("closed", () => { mainWindow = null; });
+}
+
+app.whenReady().then(() => {
+  app.setAppUserModelId("com.mastergravity.desktop");
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
