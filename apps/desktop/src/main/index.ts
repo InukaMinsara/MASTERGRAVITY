@@ -1,7 +1,9 @@
 import { app, BrowserWindow, shell } from "electron";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { registerIpcHandlers } from "./ipc";
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): void {
@@ -14,7 +16,7 @@ function createWindow(): void {
     title: "MASTERGRAVITY",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: join(__dirname, "../preload/index.mjs"),
+      preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

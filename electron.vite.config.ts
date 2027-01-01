@@ -19,7 +19,11 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
-        input: { index: resolve(root, "apps/desktop/src/preload/index.ts") }
+        input: { index: resolve(root, "apps/desktop/src/preload/index.ts") },
+        output: {
+          format: "cjs",
+          entryFileNames: "[name].cjs"
+        }
       }
     }
   },
