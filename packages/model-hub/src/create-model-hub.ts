@@ -13,7 +13,8 @@ import {InMemoryQuotaGuard} from "./security/quota-guard";
 import {PollinationsCatalog} from "./creative/pollinations-catalog";
 import {PollinationsMediaClient} from "./creative/pollinations-media-client";
 import {NvidiaCosmosNanoClient} from "./creative/nvidia-cosmos-nano-client";
-import {EmbeddingService} from "./creative/embedding-service";\nimport {AgentOrchestrator} from "./agents/orchestrator";
+import {EmbeddingService} from "./creative/embedding-service";
+import {AgentOrchestrator} from "./agents/orchestrator";
 export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig[]=DEFAULT_PROVIDERS){
   const adapters=configs.map(config=>{
     switch(config.kind){
