@@ -28,7 +28,7 @@ export class FallbackExecutor{
         await this.quota.reserve(model,provider);
         // Do not send unsupported thinking-level parameters to models whose API metadata
         // does not advertise a supported effort list.
-        const selectedEffort=effort&&model.reasoningEfforts?.includes(effort)?effort:undefined;
+        const selectedEffort=effort==="max"?(["max","high","medium","low"] as const).find(level=>model.reasoningEfforts?.includes(level)):effort&&model.reasoningEfforts?.includes(effort)?effort:undefined;
         return await adapter.chat({...request,reasoningEffort:selectedEffort,modelId:model.id});
       }catch(error){
         failures.push(model.id+": "+(error instanceof Error?error.message:String(error)));

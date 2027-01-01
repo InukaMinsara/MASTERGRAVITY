@@ -16,8 +16,9 @@ export class IntelligentRouter{
       if(model.contextWindow===0&&!model.local)continue;
       if(Object.entries(required).some(([key,value])=>value===true&&model.capabilities[key as keyof typeof model.capabilities]!==true))continue;
       const requested=options.reasoningEffort??assignment?.reasoningEffort;
-      // Local models with unknown reasoning metadata remain eligible; unsupported effort is omitted at execution.
-      if(requested&&requested!=="none"&&model.reasoningEfforts!==undefined&&!model.reasoningEfforts.includes(requested))continue;
+      // Master (max) may use a model's highest supported effort when it has no explicit max tier.
+      // Other tiers remain strict; unknown effort metadata remains eligible without a provider effort parameter.
+      if(requested&&requested!=="none"&&model.reasoningEfforts!==undefined&&!model.reasoningEfforts.includes(requested)&&!(requested==="max"&&model.reasoningEfforts.length>0))continue;
       let score=100,reasons=["Passed live free-only eligibility"];
       const preference=profile.preferredProviderKinds.indexOf(model.providerKind);
       if(preference>=0){score+=Math.max(0,20-preference*3);reasons.push("Preferred provider for "+role);}
