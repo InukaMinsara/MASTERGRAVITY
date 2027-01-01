@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Check, ChevronDown, CircleAlert, Cpu, KeyRound, Loader2, RefreshCw, ShieldCheck, Wifi, X } from "lucide-react";
+import { Activity, Check, ChevronDown, CircleAlert, Cpu, KeyRound, Loader2, RefreshCw, ShieldCheck, Wifi, X, SlidersHorizontal } from "lucide-react";
 import type { DesktopSettings, ModelRefreshResult } from "../../../shared/types";
 type ProviderConfig={id:string;kind:string;enabled:boolean;freeTierConfirmed?:boolean;limits?:{requestsPerMinute:number;requestsPerDay:number};};
 interface Props{settings:DesktopSettings|null;modelData:ModelRefreshResult|null;loading:boolean;onRefresh:()=>Promise<void>;onSettingsSaved:()=>Promise<void>;onModelsChanged:(result:ModelRefreshResult)=>void;}
@@ -14,12 +14,31 @@ const PROVIDERS=[
 ];
 export default function ModelHubPanel({settings,modelData,loading,onRefresh,onSettingsSaved}:Props){
 const [keys,setKeys]=useState<Record<string,string>>({}),[keyStatus,setKeyStatus]=useState<Record<string,boolean>>({}),[busy,setBusy]=useState<string|null>(null),[notice,setNotice]=useState(""),[expanded,setExpanded]=useState("openrouter");
+const [theme,setTheme]=useState<"midnight"|"graphite">(settings?.theme??"midnight");
+const [defaultThinking,setDefaultThinking]=useState<"low"|"medium"|"high"|"max">(settings?.defaultThinking??"high");
+const [autoRefreshModels,setAutoRefreshModels]=useState(settings?.autoRefreshModels??true);
+const [preferencesBusy,setPreferencesBusy]=useState(false);
+useEffect(()=>{if(settings){setTheme(settings.theme);setDefaultThinking(settings.defaultThinking);setAutoRefreshModels(settings.autoRefreshModels);}},[settings?.theme,settings?.defaultThinking,settings?.autoRefreshModels]);
 useEffect(()=>{let alive=true;Promise.all(PROVIDERS.map(async item=>[item.id,await window.mastergravity.hasProviderKey(item.id)] as const)).then(values=>{if(alive)setKeyStatus(Object.fromEntries(values));}).catch(()=>undefined);return()=>{alive=false;};},[]);
 const provider=(id:string)=>settings?.providers.find(item=>item.id===id) as ProviderConfig|undefined;
 const saveKey=async(id:string)=>{setBusy(id);setNotice("");try{await window.mastergravity.saveProviderKey(id,keys[id]??"");setKeys(current=>({...current,[id]:""}));setKeyStatus(current=>({...current,[id]:true}));setNotice(PROVIDERS.find(item=>item.id===id)?.name+" key encrypted in Windows secure storage.");}catch(error){setNotice(error instanceof Error?error.message:String(error));}finally{setBusy(null);}};
+const savePreferences=async()=>{
+setPreferencesBusy(true);setNotice("");
+try{await window.mastergravity.savePreferences({theme,defaultThinking,autoRefreshModels});await onSettingsSaved();setNotice("Application preferences saved.");}
+catch(error){setNotice(error instanceof Error?error.message:String(error));}
+finally{setPreferencesBusy(false);}
+};
 const updateProvider=async(id:string,updates:Record<string,unknown>)=>{const current=provider(id);if(!current)return;setBusy(id);setNotice("");try{await window.mastergravity.saveProvider({...current,...updates} as Record<string,unknown>);await onSettingsSaved();setNotice(id+" settings saved.");}catch(error){setNotice(error instanceof Error?error.message:String(error));}finally{setBusy(null);}};
 return <div className="modelhub-page">
 <div className="page-heading"><div><div className="eyebrow"><Cpu size={13}/> INTELLIGENCE INFRASTRUCTURE</div><h1>Model Hub</h1><p>One unified gateway for chat, coding, reasoning and local AI.</p></div><button className="primary-button" onClick={()=>void onRefresh()} disabled={loading}><RefreshCw size={15} className={loading?"spin":""}/>{loading?"Discovering…":"Discover models"}</button></div>
+<section className="preferences-card">
+ <div className="preferences-title"><div><h3><SlidersHorizontal size={14}/> Application preferences</h3><p>Saved on this device and applied on next launch.</p></div><button className="primary-button" onClick={()=>void savePreferences()} disabled={preferencesBusy}>{preferencesBusy?<Loader2 size={13} className="spin"/>:<Check size={13}/>}Save preferences</button></div>
+ <div className="preferences-fields">
+  <label>Appearance<select value={theme} onChange={event=>setTheme(event.target.value as "midnight"|"graphite")}><option value="midnight">Midnight</option><option value="graphite">Graphite</option></select></label>
+  <label>Default thinking<select value={defaultThinking} onChange={event=>setDefaultThinking(event.target.value as "low"|"medium"|"high"|"max")}><option value="low">Low</option><option value="medium">Balanced (mapped per model)</option><option value="high">High</option><option value="max">Max</option></select></label>
+  <label className="preference-checkbox"><input type="checkbox" checked={autoRefreshModels} onChange={event=>setAutoRefreshModels(event.target.checked)}/> Refresh free model catalog on startup</label>
+ </div>
+</section>
 <div className="model-hero"><div className="model-hero-left"><div className="glm-mark">GLM</div><div><span className="hero-overline">DEFAULT CHAT & CODING MODEL</span><h2>GLM-5.3 <span>Free</span></h2><p>OpenRouter · z-ai/glm-5.3:free</p><div className="hero-tags"><span><ShieldCheck size={12}/> Free variant</span><span><Activity size={12}/> Low / High / Max</span><span><Wifi size={12}/> Tool calling</span></div></div></div><div className="hero-status"><span className={provider("openrouter")?.enabled?"status-dot":"status-dot muted"}/>{provider("openrouter")?.enabled?"Provider enabled":"Connect OpenRouter"}</div></div>
 <div className="modelhub-grid"><section className="hub-section"><div className="section-heading"><div><h3>Provider connections</h3><p>API keys stay encrypted on this Windows device.</p></div><span className="section-count">{PROVIDERS.length} providers</span></div><div className="provider-list">
 {PROVIDERS.map(item=>{const p=provider(item.id),isOpen=expanded===item.id,local=item.id.endsWith("-local");return <article className={"provider-card "+(p?.enabled?"provider-enabled":"")} key={item.id}>

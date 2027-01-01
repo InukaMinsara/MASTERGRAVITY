@@ -185,6 +185,15 @@ export function registerIpcHandlers(window:BrowserWindow):void{
   catch(error){const fail=error as NodeJS.ErrnoException&{stdout?:string|Buffer;stderr?:string|Buffer;code?:string|number};return {code:typeof fail.code==="number"?fail.code:null,stdout:String(fail.stdout??""),stderr:String(fail.stderr??fail.message??"Command failed.")};}
  });
  ipcMain.handle("settings:get",async()=>{if(!settings)settings=await settingsStore.load();return settings;});
+ ipcMain.handle("settings:save-preferences",async(_e,input:Record<string,unknown>)=>{
+  if(!settings)settings=await settingsStore.load();
+  const theme=input.theme==="graphite"?"graphite":"midnight";
+  const defaultThinking=(["low","medium","high","max"].includes(String(input.defaultThinking))?String(input.defaultThinking):"high") as DesktopSettings["defaultThinking"];
+  const autoRefreshModels=typeof input.autoRefreshModels==="boolean"?input.autoRefreshModels:true;
+  settings={...settings,theme,defaultThinking,autoRefreshModels};
+  await settingsStore.save(settings);
+  return settings;
+ });
  ipcMain.handle("settings:save-provider",async(_e,input:Record<string,unknown>)=>{
   if(!settings)settings=await settingsStore.load();const id=String(input.id??"");
   if(!DEFAULT_PROVIDERS.some(p=>p.id===id))throw new Error("Unknown provider.");

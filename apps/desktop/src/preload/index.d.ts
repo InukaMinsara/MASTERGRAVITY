@@ -8,6 +8,7 @@ saveFile(path:string,content:string):Promise<{success:true}>;
 createFile(path:string):Promise<{success:true;tree:WorkspaceNode[]}>;
 runTerminal(command:string,args:string[]):Promise<{code:number|null;stdout:string;stderr:string}>;
 getSettings():Promise<DesktopSettings>;
+savePreferences(preferences:Record<string,unknown>):Promise<DesktopSettings>;
 saveProvider(provider:Record<string,unknown>):Promise<unknown>;
 saveProviderKey(providerId:string,key:string):Promise<{success:true}>;
 hasProviderKey(providerId:string):Promise<boolean>;

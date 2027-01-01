@@ -23,7 +23,9 @@ export default function App(){
  const loadSettings=useCallback(async()=>{try{setSettings(await window.mastergravity.getSettings());}catch(e){setError(e instanceof Error?e.message:String(e));}},[]);
  const refreshModels=useCallback(async()=>{setLoadingModels(true);setError("");try{const result=await window.mastergravity.refreshModels();setModelData(result);setStatus("Model catalog refreshed");}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setLoadingModels(false);}},[]);
  useEffect(()=>{void loadSettings();void window.mastergravity.getWorkspace().then(setWorkspace).catch((e:unknown)=>setError(e instanceof Error?e.message:String(e)));},[loadSettings]);
- useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();void saveActiveFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="p"){event.preventDefault();setView("workspace");}};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);});
+ useEffect(()=>{if(settings)setThinking(settings.defaultThinking);},[settings?.defaultThinking]);
+ useEffect(()=>{if(settings?.autoRefreshModels&&!modelData)void refreshModels();},[settings?.autoRefreshModels,modelData,refreshModels]);
+ useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();void saveActiveFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="p"){event.preventDefault();setView("workspace");}if((event.ctrlKey||event.metaKey)&&event.key===","){event.preventDefault();setView("models");}};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);});
  const openWorkspace=async()=>{try{const snapshot=await window.mastergravity.openWorkspace();if(snapshot){setWorkspace(snapshot);setOpenFiles([]);setActivePath(null);setConversation([]);setChatMessages([]);setView("workspace");setStatus("Workspace opened");}}catch(e){setError(e instanceof Error?e.message:String(e));}};
  const openFile=async(path:string)=>{if(openFiles.some(file=>file.path===path)){setActivePath(path);return;}try{const file=await window.mastergravity.readFile(path);setOpenFiles(old=>[...old,{path:file.path,content:file.content,savedContent:file.content}]);setActivePath(path);setStatus("Opened "+path);}catch(e){setError(e instanceof Error?e.message:String(e));}};
  const updateActiveFile=(content:string)=>{if(activePath)setOpenFiles(old=>old.map(file=>file.path===activePath?{...file,content}:file));};
@@ -70,7 +72,7 @@ export default function App(){
   finally{setChatBusy(false);}
  };
  const enabledCount=useMemo(()=>settings?.providers.filter(p=>p.enabled).length??0,[settings]);
- return <div className="app-shell">
+ return <div className={"app-shell "+(settings?.theme==="graphite"?"theme-graphite":"theme-midnight")}>
   <header className="topbar">
    <div className="brand-lockup"><div className="brand-symbol"><Sparkles size={18}/></div><div className="brand-name">MASTER<span>GRAVITY</span><small>AI DEVELOPMENT ENVIRONMENT</small></div></div>
    <div className="topbar-project"><button className="project-picker" onClick={()=>void openWorkspace()}><FolderOpen size={15}/><span>{workspace?workspace.root.split(/[\\/]/).pop():"Open workspace"}</span><ChevronDown size={12}/></button><span className="branch-indicator"><GitBranch size={13}/> main</span>{dirtyCount>0&&<span className="dirty-count">{dirtyCount} unsaved</span>}</div>
