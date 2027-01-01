@@ -17,8 +17,7 @@ export class IntelligentRouter{
       if(Object.entries(required).some(([key,value])=>value===true&&model.capabilities[key as keyof typeof model.capabilities]!==true))continue;
       const requested=options.reasoningEffort??assignment?.reasoningEffort;
       // Local models with unknown reasoning metadata remain eligible; unsupported effort is omitted at execution.
-      if(requested&&requested!=="none"&&model.reasoningEfforts?.length&&!model.reasoningEfforts.includes(requested))continue;
-      if(requested==="none"&&model.reasoningEfforts?.length&&!model.reasoningEfforts.includes("none"))continue;
+      if(requested&&requested!=="none"&&model.reasoningEfforts!==undefined&&!model.reasoningEfforts.includes(requested))continue;
       let score=100,reasons=["Passed live free-only eligibility"];
       const preference=profile.preferredProviderKinds.indexOf(model.providerKind);
       if(preference>=0){score+=Math.max(0,20-preference*3);reasons.push("Preferred provider for "+role);}
