@@ -4,14 +4,16 @@ import {OpenAICompatibleAdapter} from "./openai-compatible";
 
 const secrets:SecretStore={getSecret:async()=> "test-pollinations-key"};
 const config:ProviderConfig={
-  id:"pollinations",kind:"pollinations",enabled:true,
+  id:"pollinations",
+  kind:"pollinations",
+  enabled:true,
   baseUrl:"https://gen.pollinations.ai/v1",
   apiKeyRef:"mastergravity.pollinations.api-key"
 };
 afterEach(()=>vi.unstubAllGlobals());
 
 describe("Pollinations text model discovery",()=>{
-  it("uses the official free text catalogue and rejects paid or unknown models",async()=>{
+  it("uses the modality-specific free catalogue and requires paid_only=false",async()=>{
     let requestedUrl="";
     const fakeFetch=vi.fn(async(input:RequestInfo|URL)=>{
       requestedUrl=String(input);
@@ -28,5 +30,15 @@ describe("Pollinations text model discovery",()=>{
     expect(models.map(model=>model.id)).toEqual(["publisher/free-text-model"]);
     expect(models[0]?.freeStatus).toBe("verified-free");
     expect(models[0]?.capabilities.tools).toBe(true);
+  });
+
+  it("does not expose unknown or paid-only models to free routing",async()=>{
+    const fakeFetch=vi.fn(async()=>new Response(JSON.stringify({data:[
+      {id:"publisher/unknown-model"},
+      {id:"publisher/paid-model",paid_only:true}
+    ]}),{status:200,headers:{"content-type":"application/json"}}));
+    vi.stubGlobal("fetch",fakeFetch);
+    const adapter=new OpenAICompatibleAdapter(config,secrets);
+    await expect(adapter.discoverModels()).resolves.toEqual([]);
   });
 });

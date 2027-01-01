@@ -10,7 +10,7 @@ MASTERGRAVITY is a Windows-first AI development desktop built with Electron, Rea
 - **Terminal:** integrated command runner using an allow-list of executables; it does not provide arbitrary shell access.
 - **Source Control:** Git status, diff preview, staging, unstaging, commit, branch listing, initialization and explicit push.
 - **Model Hub:** OpenRouter, Groq, NVIDIA, Pollinations, Gemini, Ollama and LM Studio provider connections, live discovery and free-only routing policy.
-- **Creative Studio:** image, video, image-to-3D, text-to-speech, transcription, free-catalogue music generation, realtime text sessions and embeddings.
+- **Creative Studio:** image, video, image-to-3D, text-to-speech, transcription, live-catalogue music generation, realtime text sessions and embeddings.
 - **Security:** Electron context isolation and sandbox, encrypted provider credentials using Electron safeStorage, workspace path checks, user approval for file edits, single-instance lock and persistent local request quota history.
 - **Windows packaging:** NSIS x64 installer build via electron-builder. GitHub Actions uploads the installer as a workflow artifact when the Windows job succeeds.
 
@@ -20,7 +20,7 @@ MASTERGRAVITY is a Windows-first AI development desktop built with Electron, Rea
 - Primary configured preference: OpenRouter `z-ai/glm-5.3:free`.
 - The router selects only a live eligible model that meets role capabilities and context requirements.
 - Reasoning effort is sent only when the model supports it. The UI's Balanced setting maps to a supported effort for the current model.
-- Groq fallback models require explicit account-owner free-tier attestation and local rate caps.
+- Groq fallback models require explicit account-owner free-tier attestation and local request caps.
 - NVIDIA Nemotron free endpoint access requires acknowledgement of applicable API Trial Terms and local caps.
 
 ### Image, video, audio and 3D
