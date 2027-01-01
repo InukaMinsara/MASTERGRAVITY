@@ -35,7 +35,7 @@ return <div className="modelhub-page">
  <div className="preferences-title"><div><h3><SlidersHorizontal size={14}/> Application preferences</h3><p>Saved on this device and applied on next launch.</p></div><button className="primary-button" onClick={()=>void savePreferences()} disabled={preferencesBusy}>{preferencesBusy?<Loader2 size={13} className="spin"/>:<Check size={13}/>}Save preferences</button></div>
  <div className="preferences-fields">
   <label>Appearance<select value={theme} onChange={event=>setTheme(event.target.value as "midnight"|"graphite")}><option value="midnight">Midnight</option><option value="graphite">Graphite</option></select></label>
-  <label>Default thinking<select value={defaultThinking} onChange={event=>setDefaultThinking(event.target.value as "low"|"medium"|"high"|"max")}><option value="low">Low</option><option value="medium">Balanced (mapped per model)</option><option value="high">High</option><option value="max">Max</option></select></label>
+  <label>Default thinking mode<select value={defaultThinking} onChange={event=>setDefaultThinking(event.target.value as "low"|"medium"|"high"|"max")}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="max">Master</option></select></label>
   <label className="preference-checkbox"><input type="checkbox" checked={autoRefreshModels} onChange={event=>setAutoRefreshModels(event.target.checked)}/> Refresh free model catalog on startup</label>
  </div>
 </section>
