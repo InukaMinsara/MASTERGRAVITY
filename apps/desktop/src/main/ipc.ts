@@ -12,6 +12,8 @@ import {DesktopSecretStore} from "./secret-store";
 import {SettingsStore,type DesktopSettings} from "./settings-store";
 import {WorkspaceService} from "./workspace";
 import {PersistentQuotaGuard} from "../../../../packages/model-hub/src/security/persistent-quota-guard";
+import {chooseVideoFile,checkVideoToolchain,renderVideoEdit} from "./video-editor";
+import {validateVideoEditOperations} from "./video-edit-operations";
 const execFileAsync=promisify(execFile),secrets=new DesktopSecretStore(),settingsStore=new SettingsStore(),workspace=new WorkspaceService();
 let settings:DesktopSettings|null=null,hub:ReturnType<typeof createDefaultModelHub>|null=null,realtime:WebSocket|null=null,activeWindow:BrowserWindow|null=null,handlersRegistered=false;
 let quotaGuard:PersistentQuotaGuard|null=null;
@@ -294,6 +296,40 @@ export function registerIpcHandlers(window:BrowserWindow):void{
   const current=await getHub();return current.media.transcribeAudio(new Blob([bytes]),name,modelId);
  });
  ipcMain.handle("creative:open-output",async(_e,path:string)=>{
+  const message=await shell.openPath(safeOutputPath(path));if(message)throw new Error(message);return {success:true as const};
+ });
+
+ ipcMain.handle("video:import",async()=>{
+  if(!activeWindow||activeWindow.isDestroyed())throw new Error("Desktop window unavailable.");
+  return chooseVideoFile(activeWindow);
+ });
+ ipcMain.handle("video:toolchain-status",async()=>checkVideoToolchain());
+ ipcMain.handle("video:plan",async(_e,input:Record<string,unknown>)=>{
+  const prompt=String(input.prompt??"").trim(),assetName=String(input.assetName??"Selected video");
+  if(!prompt||prompt.length>4000)throw new Error("Describe the video edit in 1–4000 characters.");
+  const duration=Math.max(0,Math.min(86_400,Number(input.durationSeconds)||0));
+  const current=await getHub(),models=current.registry.getFreeModels(),requested=String(input.modelId??"");
+  const selected=(requested?models.find(model=>model.id===requested):undefined)??models.find(model=>model.id==="z-ai/glm-5.3:free")??models.find(model=>model.providerId==="openrouter")??models[0];
+  if(!selected)throw new Error("No eligible free chat model is available. Connect a provider and refresh the model catalogue.");
+  const adapter=current.registry.getAdapter(selected.providerId);if(!adapter)throw new Error("The selected model provider is unavailable.");
+  const tier=String(input.thinking??"high");
+  const desired=(["low","medium","high","max"].includes(tier)?tier:"high") as ThinkingEffort;
+  const effort=selected.reasoningEfforts?.includes(desired)?desired:desired==="max"?(["max","high","medium","low"] as const).find(level=>selected.reasoningEfforts?.includes(level)):undefined;
+  const system:ChatMessage={role:"system",content:"You are the MASTERGRAVITY Video Editor planning assistant. Convert the user's natural-language instruction into a safe, precise edit plan for the selected video. Return ONLY valid JSON with exactly this shape: {\"reply\":\"short helpful explanation\",\"operations\":[...]}. Supported operations ONLY: {\"type\":\"trim\",\"startSeconds\":number,\"endSeconds\":number}; {\"type\":\"aspect\",\"ratio\":\"16:9\"|\"9:16\"|\"1:1\"}; {\"type\":\"speed\",\"factor\":number from 0.5 to 2}; {\"type\":\"mute\"}; {\"type\":\"fadeIn\",\"seconds\":number from 0.1 to 10}; {\"type\":\"volume\",\"level\":number from 0 to 2}. Do not invent clip content, speech, timestamps, or unsupported editing tools. Only propose an operation when the instruction and known duration justify it. For transcript-based silence removal, word-level captions, motion graphics, background replacement or multi-track compositing, say clearly that this version does not implement that operation and return an empty operations array. Never place a file path or shell command in operations. The user will review and approve the plan before rendering."};
+  const user:ChatMessage={role:"user",content:"Selected video: "+assetName+"\nDuration seconds: "+(duration>0?duration:"not yet detected")+"\nEdit request: "+prompt};
+  const response=await adapter.chat({modelId:selected.id,messages:[system,user],temperature:0.15,maxTokens:1400,...(effort?{reasoningEffort:effort}:{})});
+  const match=response.content.trim().match(/\{[\s\S]*\}/);if(!match)throw new Error("The selected model did not return a valid edit plan. Try a more specific instruction.");
+  let parsed:unknown;try{parsed=JSON.parse(match[0]);}catch{throw new Error("The AI edit plan was not valid JSON. Please try again.");}
+  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("The AI returned an invalid edit plan.");
+  const obj=parsed as Record<string,unknown>,operations=validateVideoEditOperations(obj.operations,duration>0?duration:86_400);
+  return {reply:typeof obj.reply==="string"?obj.reply.slice(0,1800):"Review the proposed video edit.",operations,modelId:response.modelId,providerId:response.providerId};
+ });
+ ipcMain.handle("video:render",async(_e,input:Record<string,unknown>)=>{
+  const assetId=String(input.assetId??""),operations=validateVideoEditOperations(input.operations);
+  if(!operations.length)throw new Error("Add at least one edit before rendering.");
+  return renderVideoEdit(assetId,operations);
+ });
+ ipcMain.handle("video:open-output",async(_e,path:string)=>{
   const message=await shell.openPath(safeOutputPath(path));if(message)throw new Error(message);return {success:true as const};
  });
  ipcMain.handle("realtime:start",async(_e,modelId:string)=>{

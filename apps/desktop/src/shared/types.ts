@@ -15,3 +15,16 @@ export interface GitDiff{unstaged:string;staged:string;}
 
 export interface AgentTeamStep{role:"architect"|"planner"|"coder"|"reviewer";modelId:string;providerId:string;content:string;completed:boolean;error?:string;}
 export interface AgentTeamResult{objective:string;steps:AgentTeamStep[];completed:boolean;failedAt?:"architect"|"planner"|"coder"|"reviewer";}
+
+export interface VideoMediaAsset{id:string;name:string;size:number;kind:"video";streamUrl:string;durationSeconds?:number;isOutput?:boolean;path?:string;}
+export interface VideoToolchainStatus{available:boolean;version:string|null;}
+export type VideoAspectRatio="16:9"|"9:16"|"1:1";
+export type VideoEditOperation=
+ |{type:"trim";startSeconds:number;endSeconds:number}
+ |{type:"aspect";ratio:VideoAspectRatio}
+ |{type:"speed";factor:number}
+ |{type:"mute"}
+ |{type:"fadeIn";seconds:number}
+ |{type:"volume";level:number};
+export interface VideoEditPlan{reply:string;operations:VideoEditOperation[];modelId:string;providerId:string;}
+export interface VideoRenderResult extends VideoMediaAsset{path:string;}

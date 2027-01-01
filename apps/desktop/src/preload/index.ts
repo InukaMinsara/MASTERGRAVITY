@@ -33,6 +33,11 @@ startRealtime:(modelId:string)=>ipcRenderer.invoke("realtime:start",modelId),
 sendRealtime:(event:Record<string,unknown>)=>ipcRenderer.invoke("realtime:send",event),
 stopRealtime:()=>ipcRenderer.invoke("realtime:stop"),
 openOutput:(path:string)=>ipcRenderer.invoke("creative:open-output",path),
+importVideo:()=>ipcRenderer.invoke("video:import"),
+videoToolchainStatus:()=>ipcRenderer.invoke("video:toolchain-status"),
+planVideoEdit:(request:Record<string,unknown>)=>ipcRenderer.invoke("video:plan",request),
+renderVideoEdit:(request:Record<string,unknown>)=>ipcRenderer.invoke("video:render",request),
+openVideoOutput:(path:string)=>ipcRenderer.invoke("video:open-output",path),
 onRealtimeMessage:(callback:(message:string)=>void)=>{
  const handler=(_event:Electron.IpcRendererEvent,message:string)=>callback(message);
  ipcRenderer.on("realtime:message",handler);

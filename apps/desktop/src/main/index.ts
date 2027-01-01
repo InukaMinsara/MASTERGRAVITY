@@ -1,8 +1,10 @@
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, protocol, shell } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerIpcHandlers } from "./ipc";
 
+import { registerVideoMediaProtocol } from "./video-editor";
+protocol.registerSchemesAsPrivileged([{scheme:"mgmedia",privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true,corsEnabled:true}}]);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 
@@ -62,6 +64,7 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId("com.mastergravity.desktop");
+    registerVideoMediaProtocol();
     createWindow();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

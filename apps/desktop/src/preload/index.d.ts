@@ -1,5 +1,5 @@
-import type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult,GitStatus,GitDiff,AgentTeamResult} from "../shared/types";
-export type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult,GitStatus,GitDiff,AgentTeamResult};
+import type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult,GitStatus,GitDiff,AgentTeamResult,VideoMediaAsset,VideoToolchainStatus,VideoEditPlan,VideoRenderResult} from "../shared/types";
+export type {WorkspaceNode,WorkspaceSnapshot,DesktopSettings,ModelRefreshResult,MediaOutput,ChatResult,ToolApprovalResult,GitStatus,GitDiff,AgentTeamResult,VideoMediaAsset,VideoToolchainStatus,VideoEditPlan,VideoRenderResult};
 export interface MastergravityApi{
 openWorkspace():Promise<WorkspaceSnapshot|null>;
 getWorkspace():Promise<WorkspaceSnapshot|null>;
@@ -34,6 +34,11 @@ gitUnstageAll():Promise<{success:true}>;
 gitCommit(message:string):Promise<{success:true;output:string}>;
 gitPush():Promise<{success:true;output:string}>;
 openOutput(path:string):Promise<{success:true}>;
+importVideo():Promise<VideoMediaAsset|null>;
+videoToolchainStatus():Promise<VideoToolchainStatus>;
+planVideoEdit(request:Record<string,unknown>):Promise<VideoEditPlan>;
+renderVideoEdit(request:Record<string,unknown>):Promise<VideoRenderResult>;
+openVideoOutput(path:string):Promise<{success:true}>;
 onRealtimeMessage(callback:(message:string)=>void):()=>void;
 }
 declare global{interface Window{mastergravity:MastergravityApi;}}
