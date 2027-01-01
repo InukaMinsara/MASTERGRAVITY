@@ -12,3 +12,4 @@ export interface ToolApprovalResult{requestId:string;toolCallId:string;name:stri
 export interface GitChange{path:string;indexStatus:string;worktreeStatus:string;staged:boolean;unstaged:boolean;}
 export interface GitStatus{branch:string;upstream:string|null;ahead:number;behind:number;files:GitChange[];}
 export interface GitDiff{unstaged:string;staged:string;}
+\nexport interface AgentTeamStep{role:"architect"|"planner"|"coder"|"reviewer";modelId:string;providerId:string;content:string;completed:boolean;error?:string;}\nexport interface AgentTeamResult{objective:string;steps:AgentTeamStep[];completed:boolean;failedAt?:"architect"|"planner"|"coder"|"reviewer";}\n

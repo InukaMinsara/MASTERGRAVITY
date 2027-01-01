@@ -199,6 +199,18 @@ export function registerIpcHandlers(window:BrowserWindow):void{
   const [textResult,creativeResult]=await Promise.all([current.registry.refresh(),current.creativeCatalog.discoverAll()]);
   return {models:current.registry.getFreeModels(),issues:textResult.issues,creativeModels:creativeResult.models,creativeIssues:creativeResult.issues};
  });
+ ipcMain.handle("agents:orchestrate",async(_e,input:Record<string,unknown>)=>{
+  const current=await getHub();
+  if(!input||typeof input!=="object"||typeof input.objective!=="string")throw new Error("Invalid agent orchestration request.");
+  const allowedRoles=new Set(["architect","planner","coder","reviewer"]);
+  const roles=Array.isArray(input.roles)?input.roles.filter((role):role is "architect"|"planner"|"coder"|"reviewer"=>typeof role==="string"&&allowedRoles.has(role)):undefined;
+  return current.orchestrator.run({
+   objective:input.objective,
+   context:typeof input.context==="string"?input.context:undefined,
+   roles,
+   reasoningEffort:(["low","medium","high","max"].includes(String(input.reasoningEffort))?String(input.reasoningEffort):"high") as ThinkingEffort
+  });
+ });
  ipcMain.handle("chat:send",async(_e,messages:ChatMessage[],thinking:string)=>{
   const current=await getHub();
   if(!Array.isArray(messages)||messages.length===0||messages.length>90)throw new Error("Invalid conversation payload.");

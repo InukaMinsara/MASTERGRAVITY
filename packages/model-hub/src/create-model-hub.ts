@@ -13,7 +13,7 @@ import {InMemoryQuotaGuard} from "./security/quota-guard";
 import {PollinationsCatalog} from "./creative/pollinations-catalog";
 import {PollinationsMediaClient} from "./creative/pollinations-media-client";
 import {NvidiaCosmosNanoClient} from "./creative/nvidia-cosmos-nano-client";
-import {EmbeddingService} from "./creative/embedding-service";
+import {EmbeddingService} from "./creative/embedding-service";\nimport {AgentOrchestrator} from "./agents/orchestrator";
 export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig[]=DEFAULT_PROVIDERS){
   const adapters=configs.map(config=>{
     switch(config.kind){
@@ -31,6 +31,6 @@ export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig
   const media=new PollinationsMediaClient(secrets,creativeCatalog,quota);
   const nvidiaProvider=configs.find(config=>config.id==="nvidia")??DEFAULT_PROVIDERS.find(config=>config.id==="nvidia")!;
   const cosmosVideo=new NvidiaCosmosNanoClient(secrets,nvidiaProvider,quota);
-  const embeddings=new EmbeddingService(creativeCatalog,media);
-  return {registry,router,assignments,executor,quota,creativeCatalog,media,cosmosVideo,embeddings,adapters};
+  const embeddings=new EmbeddingService(creativeCatalog,media);\n  const orchestrator=new AgentOrchestrator(executor);
+  return {registry,router,assignments,executor,orchestrator,quota,creativeCatalog,media,cosmosVideo,embeddings,adapters};
 }

@@ -12,6 +12,7 @@ saveProviderKey:(providerId:string,key:string)=>ipcRenderer.invoke("secrets:set-
 hasProviderKey:(providerId:string)=>ipcRenderer.invoke("secrets:has-provider-key",providerId),
 refreshModels:()=>ipcRenderer.invoke("models:refresh"),
 sendChat:(messages:unknown[],thinking:string)=>ipcRenderer.invoke("chat:send",messages,thinking),
+orchestrateAgents:(request:Record<string,unknown>)=>ipcRenderer.invoke("agents:orchestrate",request),
 gitStatus:()=>ipcRenderer.invoke("git:status"),
 gitDiff:(path?:string)=>ipcRenderer.invoke("git:diff",path),
 gitLog:()=>ipcRenderer.invoke("git:log"),
