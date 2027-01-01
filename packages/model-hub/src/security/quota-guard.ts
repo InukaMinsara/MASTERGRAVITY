@@ -1,6 +1,6 @@
 import type {ModelRecord,ProviderConfig} from "../types";
 export class FreeQuotaExceededError extends Error{constructor(message:string){super(message);this.name="FreeQuotaExceededError";}}
-/** Shared process-local quota guard. Persist this ledger in SQLite before production release. */
+/** In-memory quota primitive. The desktop app uses PersistentQuotaGuard to atomically store rolling request history on disk. */
 export interface QuotaSnapshot {
   timestamps: Record<string, number[]>;
   sandflowStarts: number[];

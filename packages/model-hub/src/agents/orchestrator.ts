@@ -45,7 +45,7 @@ export class AgentOrchestrator{
         {role:"user",content:"OBJECTIVE:\n"+objective+"\n\nPROJECT CONTEXT:\n"+(request.context??"(No project files were supplied. State assumptions clearly.)")+earlier+"\n\nYour task: complete the "+role+" stage."}
       ];
       try{
-        const result=await this.executor.execute(role,{messages,maxTokens:role==="coder"?3072:2048,reasoningEffort:request.reasoningEffort??(role==="planner"?"medium":"high")});
+        const result=await this.executor.execute(role,{messages,maxTokens:role==="coder"?3072:2048,reasoningEffort:request.reasoningEffort??"high"});
         steps.push({role,modelId:result.modelId,providerId:result.providerId,content:result.content,completed:true});
       }catch(error){
         steps.push({role,modelId:"",providerId:"",content:"",completed:false,error:error instanceof Error?error.message:String(error)});

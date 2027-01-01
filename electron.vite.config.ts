@@ -28,6 +28,11 @@ export default defineConfig({
     plugins: [react()],
     resolve: {
       alias: { "@renderer": resolve(rendererRoot, "src") }
+    },
+    build: {
+      rollupOptions: {
+        input: { index: resolve(rendererRoot, "index.html") }
+      }
     }
   }
 });
