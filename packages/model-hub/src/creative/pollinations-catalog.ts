@@ -39,7 +39,7 @@ export class PollinationsCatalog{
         inputModalities:item.input_modalities??[],outputModalities:item.output_modalities??[],
         ...(typeof item.context_length==="number"?{contextWindow:item.context_length}:typeof item.context_window==="number"?{contextWindow:item.context_window}:{}),
         capabilities:item.capabilities??[],...(item.voices?{voices:item.voices}:{}),
-        priceDescription:"Zero-price result from /models?category="+modality+"&free=true. A positive eligible Quest or paid balance is still required.",
+        priceDescription:"Included in the live free=true catalogue with paid_only:false. Pollinations may still consume Pollen balance or enforce account quotas.",
         notes:"Pollinations free models share account-wide rate limits and may have additional model-specific restrictions.",discoveredAt:Date.now()
       } satisfies CreativeModel;
     }).filter(model=>model.id.length>0);

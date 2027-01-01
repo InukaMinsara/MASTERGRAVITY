@@ -27,10 +27,10 @@ export class OpenAICompatibleAdapter implements ProviderAdapter{
     assertTrustedEndpoint(this.config,this.baseUrl);
     const headers:Record<string,string>={};
     if(this.config.kind!=="lmstudio")headers.Authorization="Bearer "+await readSecret(this.config,this.secrets);
-    const url=this.config.kind==="pollinations"?endpoint(this.baseUrl.replace(/\/v1\/?$/,""),"text/models?free=true&limit=500"):endpoint(this.baseUrl,"models");
+    const url=this.config.kind==="pollinations"?endpoint(this.baseUrl.replace(/\/v1\/?$/,""),"models?category=text&free=true&limit=500"):endpoint(this.baseUrl,"models");
     const payload=await requestJson<ModelList>(url,{method:"GET",headers},this.config.kind);
     const items=Array.isArray(payload)?payload:(payload.data??payload.models??[]);
-    return items.filter(item=>item.id).map(item=>{
+    return items.filter(item=>item.id&&(this.config.kind!=="pollinations"||item.paid_only===false)).map(item=>{
       const id=asString(item.id),local=this.config.kind==="lmstudio",polli=this.config.kind==="pollinations";
       const ownerConfirmed=this.config.freeTierConfirmed===true&&(this.config.limits?.requestsPerMinute??0)>0&&(this.config.limits?.requestsPerDay??0)>0;
       const attestedGroq=ownerConfirmed&&GROQ_FREE_PLAN_MODELS.has(id);

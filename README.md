@@ -1,94 +1,85 @@
 # MASTERGRAVITY
 
-MASTERGRAVITY is a Windows-first agentic desktop IDE with a free-only multimodal AI Model Hub.
+MASTERGRAVITY is a Windows-first AI development desktop built with Electron, React and TypeScript. It combines a code workspace, free-only model routing, project tools, source control and multimodal generation.
 
-## Current build
+## Implemented modules
 
-The repository now contains:
-- Electron + React + TypeScript desktop shell.
-- Secure preload boundary (context isolation, sandbox, no renderer Node integration).
-- Workspace explorer, Monaco editor, local save, and an integrated command terminal.
-- AI chat panel with configurable thinking level.
-- Provider settings and model discovery UI.
-- Free-only model routing for OpenRouter, Groq, NVIDIA, Pollinations, Ollama and LM Studio.
-- Creative Studio surfaces for image, video, 3D, audio, realtime text sessions and embeddings.
-- Windows secureStorage-backed API key storage.\n- Project Source Control panel with status, diff, stage / unstage, commit and explicit push actions.\n- Sequential Architect → Planner → Coder → Reviewer Agent Studio.\n- Persistent local cloud request quota ledger stored atomically in the app's user-data folder.\n- Single-instance application lock to prevent multiple desktop instances from racing the quota ledger.
-- Pollinations free-catalog checks, local request caps and asynchronous video-job polling.
-- NVIDIA Cosmos3-Nano hosted endpoint integration, clearly separated from Cosmos3-Super.
+- **Desktop IDE:** Electron shell, React workbench, Monaco editor, file explorer, tabs, local file save and keyboard shortcuts.
+- **Agent Workspace:** model-backed chat, workspace file listing and reading, proposed file create/edit actions with explicit user approval before writes.
+- **Agent Studio:** sequential Architect → Planner → Coder → Reviewer workflow with hand-offs, per-stage model routing and partial results if a stage fails.
+- **Terminal:** integrated command runner using an allow-list of executables; it does not provide arbitrary shell access.
+- **Source Control:** Git status, diff preview, staging, unstaging, commit, branch listing, initialization and explicit push.
+- **Model Hub:** OpenRouter, Groq, NVIDIA, Pollinations, Gemini, Ollama and LM Studio provider connections, live discovery and free-only routing policy.
+- **Creative Studio:** image, video, image-to-3D, text-to-speech, transcription, free-catalogue music generation, realtime text sessions and embeddings.
+- **Security:** Electron context isolation and sandbox, encrypted provider credentials using Electron safeStorage, workspace path checks, user approval for file edits, single-instance lock and persistent local request quota history.
+- **Windows packaging:** NSIS x64 installer build via electron-builder. GitHub Actions uploads the installer as a workflow artifact when the Windows job succeeds.
 
-## Preferred model configuration
+## Model and provider rules
 
 ### Chat and coding
-- Primary: OpenRouter `z-ai/glm-5.3:free`.
-- Low / High / Max are sent only when supported by the selected model.
-- Free-capable fallbacks: Groq GPT-OSS 120B / 20B and Qwen 3.8 27B, subject to account free-plan attestation and local caps.
-- NVIDIA Nemotron 3.5 Super VL is an optional free endpoint, gated behind user acknowledgement of NVIDIA API Trial Terms.
+- Primary configured preference: OpenRouter `z-ai/glm-5.3:free`.
+- The router selects only a live eligible model that meets role capabilities and context requirements.
+- Reasoning effort is sent only when the model supports it. The UI's Balanced setting maps to a supported effort for the current model.
+- Groq fallback models require explicit account-owner free-tier attestation and local rate caps.
+- NVIDIA Nemotron free endpoint access requires acknowledgement of applicable API Trial Terms and local caps.
 
-### Image
-- Preferred: Pollinations `black-forest-labs/flux.1-schnell`, but only when returned by the live `free=true` catalog.
+### Image, video, audio and 3D
+- Pollinations models are discovered from the live `/models?category=...&free=true` catalogue and must explicitly report `paid_only:false`.
+- Music generation uses the Pollinations audio speech endpoint with a live audio model that matches the free catalogue; model-specific parameters are sent only where supported.
+- Sandflow image-to-3D requests require a public HTTPS reference image.
+- NVIDIA Cosmos3-Nano 16B is a separate hosted trial endpoint. It is not Cosmos3-Super 64B. The 64B Super model is not represented as a hosted endpoint unless NVIDIA lists a supported managed API.
 
-### Video
-- Pollinations live free video models are discovered at runtime.
-- NVIDIA hosted API alternative: Cosmos3-Nano 16B. This is NOT Cosmos3-Super 64B.
-- Cosmos3-Super 64B is not wired as a hosted API because NVIDIA's current hosted endpoint reference does not list a managed Super API. Use a separately configured, local/self-hosted deployment only if the hardware and license allow it.
-
-### 3D, audio, realtime and embeddings
-- Pollinations is queried by modality using its live free catalogue.
-- Sandflow free 3D models are subject to stricter per-model and account concurrency limits.
-- Embeddings prefer an eligible Pollinations free model and may fall back to an already-installed loopback Ollama embedding model. No local model is downloaded automatically.
-
-## Free-only and Quest rules
-
+### Free-only protection
 - OpenRouter: only explicit `:free` model IDs are eligible.
-- Pollinations: only models returned by its live `free=true` catalogue are eligible. Zero-price generation may still require positive eligible Quest or plan balance.
-- Groq / Gemini: disabled until the account owner confirms the applicable no-billing free tier and sets local request caps. Discovery APIs cannot independently inspect account billing.
-- NVIDIA: only explicit known free API endpoints are eligible, with API Trial Terms acknowledgement and conservative local caps.
-- Ollama / LM Studio: localhost/loopback endpoints only.
-- There is no automatic paid-model fallback. A missing free model stops the request.
-- API keys are never committed. They are stored by Electron safeStorage in the desktop app's user-data folder.
+- Pollinations: only models returned by the live free catalogue with `paid_only:false` are eligible. Pollinations may still use Pollen/Quest balance, account-wide rate limits or other model-specific restrictions; `free=true` is not a guarantee of unlimited usage.
+- Groq and Gemini: the user must verify their account billing state and explicitly acknowledge a no-billing free tier. Discovery cannot independently inspect account billing.
+- NVIDIA: only explicit known free API endpoints are allowed after Trial Terms acknowledgement and local rate caps.
+- Ollama and LM Studio: only loopback endpoints are allowed.
+- No paid-only model is selected automatically. If an eligible model is unavailable, the operation stops.
 
 ## Run on Windows
 
-Requirements:
-- Node.js 22 or newer
-- npm
-- Windows 10/11 x64
-
-From the repository root:
+Requirements: Node.js 22+, npm, and Windows 10/11 x64.
 
 ```powershell
 npm install
 npm run dev
 ```
 
-Build an installer:
+Build the application bundle:
 
 ```powershell
 npm run build
+```
+
+Build the Windows NSIS installer without publishing a release:
+
+```powershell
 npm run package:win
 ```
 
+The GitHub Actions workflow runs typecheck, unit tests and the production bundle on Linux, then validates the Windows x64 installer and uploads `release/*.exe` as a 30-day workflow artifact.
+
 ## First-time setup
 
-1. Open MASTERGRAVITY.
-2. Go to Model Hub.
-3. Add your provider API keys in the app UI. Never put them in repository files.
-4. Enable the providers you have configured.
-5. For Groq or Gemini, only enable their free-tier fallback after verifying the account billing state.
-6. For NVIDIA, review and acknowledge applicable API Trial Terms before enabling its free API endpoint.
-7. For Pollinations, note that free models may still require eligible balance.
-8. Click Discover models. Creative models are discovered by modality from the live free catalogue.
-9. Open a project folder and use Editor / Chat / Terminal / Source Control / Agent Studio.
+1. Open MASTERGRAVITY and go to Model Hub.
+2. Add provider API keys inside the app. Never commit keys to the repository.
+3. Enable only providers you have configured.
+4. Review the Groq/Gemini no-billing attestation and NVIDIA Trial Terms prompt where applicable.
+5. Add a Pollinations key. Some free-catalogue operations can still need eligible Pollen/Quest balance.
+6. Run model discovery, then open a project folder.
+7. Use Agent Workspace for project inspection and user-approved file edits; use Agent Studio for a specialist planning/review pipeline.
 
 ## Current limitations
 
-This is an active engineering build, not yet a complete Antigravity replacement:
-- Full multi-turn autonomous tool orchestration and user-approved file-edit proposals are still being integrated.
-- Chat currently provides a model-backed conversational response; it does not yet autonomously edit project files.
-- The realtime panel currently sends text events. Microphone capture and speaker playback are not implemented yet.
-- Music generation is not wired until a suitable free generation endpoint is confirmed.
-- The desktop quota ledger is persisted as an atomic JSON file. A transactional SQLite store would be preferable for concurrent multi-process usage; the app currently enforces a single-instance lock.
-- API provider credentials are stored encrypted locally, but provider free-tier/account billing cannot be independently verified by the app.
-- CI tests are automated, but end-to-end smoke tests with real provider keys and real provider billing/quota behavior have not been run.
+This is an active engineering build, not yet a full Antigravity replacement:
+
+- Agent Studio runs a sequential specialist pipeline. It is not yet a long-running autonomous graph with concurrent agents.
+- Chat workspace tools support file listing, reading and approved file create/edit proposals. Full autonomous terminal execution, arbitrary command tools, automatic test repair and background agents are not enabled.
+- Realtime currently provides a text-event transport panel. Microphone capture and speaker playback are not implemented.
+- The desktop quota ledger is stored as an atomic JSON file. It is persisted across restarts and the app uses a single-instance lock; a transactional SQLite ledger would be preferable for future multi-process support.
+- Provider billing entitlements and account balance cannot be independently verified by the app. Local caps are conservative guardrails, not provider-side quota guarantees.
+- CI validates source, tests and Windows packaging, but an end-to-end runtime smoke test with real provider credentials and live account entitlements has not yet been completed.
+- The generated installer is unsigned unless a signing certificate is configured.
 
 Do not put API keys, access tokens or other secrets in issues, commits, prompts or screenshots.
