@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
-import { AudioLines, Box, CheckCircle2, Download, Image as ImageIcon, Loader2, Mic2, Play, Radio, RefreshCw, ShieldCheck, Sparkles, Video, Waves } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";import { AudioLines, Box, CheckCircle2, Download, Image as ImageIcon, Loader2, Mic2, Play, Radio, RefreshCw, ShieldCheck, Sparkles, Video, Waves } from "lucide-react";
 import type { DesktopSettings } from "../../../shared/types";
 type Tab="image"|"video"|"3d"|"audio"|"realtime"|"embedding";type AudioTask="tts"|"transcription"|"music";
 type CreativeModel={id:string;name:string;providerId:string;modality:string;free:boolean;availability:string;discoveredAt:number;};
-interface Props{models:CreativeModel[];settings:DesktopSettings|null;onRefresh:()=>Promise<void>;refreshing:boolean;}
+interface Props{models:CreativeModel[];settings:DesktopSettings|null;onRefresh:()=>Promise<void>;refreshing:boolean;initialRequest?:string;}
 interface Output{path?:string;filename?:string;previewDataUrl?:string;modelId?:string;provider?:string;dimensions?:number;}
 const TABS:{id:Tab;label:string;icon:typeof ImageIcon;description:string}[]=[
 {id:"image",label:"Image",icon:ImageIcon,description:"Image creation with FLUX.1 Schnell when listed by the live free catalogue."},
@@ -13,10 +12,11 @@ const TABS:{id:Tab;label:string;icon:typeof ImageIcon;description:string}[]=[
 {id:"realtime",label:"Realtime",icon:Radio,description:"Realtime text sessions with free realtime-capable models."},
 {id:"embedding",label:"Embeddings",icon:Waves,description:"Vector embeddings for semantic search and project memory."}
 ];
-export default function CreativeStudio({models,settings,onRefresh,refreshing}:Props){
+export default function CreativeStudio({models,settings,onRefresh,refreshing,initialRequest}:Props){
 const [tab,setTab]=useState<Tab>("image"),[prompt,setPrompt]=useState(""),[modelId,setModelId]=useState(""),[imageUrl,setImageUrl]=useState(""),[duration,setDuration]=useState(5),[voice,setVoice]=useState("");
 const [output,setOutput]=useState<Output|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[audioTask,setAudioTask]=useState<AudioTask>("tts"),[audioDuration,setAudioDuration]=useState(60),[instrumental,setInstrumental]=useState(true);
 const [realtimeText,setRealtimeText]=useState(""),[realtimeConnected,setRealtimeConnected]=useState(false),[realtimeLog,setRealtimeLog]=useState<string[]>([]);
+useEffect(()=>{if(!initialRequest?.trim())return;const value=initialRequest.trim(),lower=value.toLowerCase();setPrompt(value);setOutput(null);setError("");setNotice("Request received from AI Chat. Review the prompt and press Generate.");if(/\b(video|clip|movie)\b|වීඩියෝ/i.test(lower)){setTab("video");setAudioTask("tts");}else if(/\b(image|picture|photo)\b|පින්තූර|ඡායාරූප/i.test(lower)){setTab("image");}else if(/\b(3d|three[- ]?d|model asset)\b/i.test(lower)){setTab("3d");setNotice("3D request opened. Current free 3D workflow requires a reference image URL; text-to-3D is not currently available.");}else if(/\b(music|song)\b|ගීත|සින්දුව|සංගීත/i.test(lower)){setTab("audio");setAudioTask("music");}else{setTab("audio");setAudioTask("tts");}},[initialRequest]);
 const nvidiaAvailable=Boolean(settings?.providers.some(p=>p.id==="nvidia"&&p.enabled&&p.freeTierConfirmed));
 const modality:Record<Tab,string>={image:"image",video:"video","3d":"3d",audio:"audio",realtime:"realtime",embedding:"embedding"};
 const catalogModels=useMemo(()=>models.filter(item=>item.providerId==="pollinations"&&item.modality===modality[tab]&&item.free&&item.availability==="available"),[models,tab]);
