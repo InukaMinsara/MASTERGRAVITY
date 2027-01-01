@@ -13,7 +13,7 @@ saveProvider(provider:Record<string,unknown>):Promise<unknown>;
 saveProviderKey(providerId:string,key:string):Promise<{success:true}>;
 hasProviderKey(providerId:string):Promise<boolean>;
 refreshModels():Promise<ModelRefreshResult>;
-sendChat(messages:unknown[],thinking:string):Promise<ChatResult>;
+sendChat(messages:unknown[],thinking:string,modelId?:string):Promise<ChatResult>;
 orchestrateAgents(request:Record<string,unknown>):Promise<AgentTeamResult>;
 approveToolCall(requestId:string):Promise<ToolApprovalResult>;
 rejectToolCall(requestId:string):Promise<ToolApprovalResult>;

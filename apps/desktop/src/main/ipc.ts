@@ -229,12 +229,12 @@ export function registerIpcHandlers(window:BrowserWindow):void{
    reasoningEffort:(["low","medium","high","max"].includes(String(input.reasoningEffort))?String(input.reasoningEffort):"high") as ThinkingEffort
   });
  });
- ipcMain.handle("chat:send",async(_e,messages:ChatMessage[],thinking:string)=>{
+ ipcMain.handle("chat:send",async(_e,messages:ChatMessage[],thinking:string,requestedModelId?:string)=>{
   const current=await getHub();
   if(!Array.isArray(messages)||messages.length===0||messages.length>90)throw new Error("Invalid conversation payload.");
   if(messages.some(m=>!m||!["system","user","assistant","tool"].includes(m.role)||typeof m.content!=="string"))throw new Error("Invalid conversation message.");
   const root=workspace.getRoot(),effort=(thinking==="medium"?"high":["low","high","max"].includes(thinking)?thinking:"high") as ThinkingEffort;
-  const result=await current.executor.execute("coder",{messages,tools:root?AGENT_TOOLS:undefined,reasoningEffort:effort,maxTokens:4096});
+  const selected=requestedModelId?current.registry.getFreeModels().find(model=>model.id===requestedModelId&&model.capabilities.tools):undefined;if(requestedModelId&&!selected)throw new Error("Selected model is no longer eligible in the live free tool-calling catalogue.");const assignment=selected?{...current.assignments.get("coder"),primaryModelId:selected.id}:undefined;const result=await current.executor.execute("coder",{messages,tools:root?AGENT_TOOLS:undefined,reasoningEffort:effort,maxTokens:4096},{assignment});
   return {content:result.content,modelId:result.modelId,providerId:result.providerId,toolCalls:result.toolCalls.slice(0,6).map(call=>validateToolCall(call,root??""))};
  });
  ipcMain.handle("agent-tool:approve",async(_e,requestId:string)=>{

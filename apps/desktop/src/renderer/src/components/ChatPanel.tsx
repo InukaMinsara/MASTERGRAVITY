@@ -1,8 +1,13 @@
-import {ArrowUp,Bot,Check,CheckCircle2,CircleAlert,FilePlus2,FileText,Loader2,ShieldCheck,Sparkles,User,X} from "lucide-react";
+import {ArrowUp,Bot,Check,CheckCircle2,ChevronDown,CircleAlert,FilePlus2,FileText,FolderOpen,GitBranch,Loader2,Monitor,ShieldCheck,Sparkles,User,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import type {PendingToolCall} from "../../../shared/types";
+type ChatModel={id:string;name:string;providerId:string;capabilities:{tools:boolean};};
 export interface ChatItem{role:"user"|"assistant";content:string;modelId?:string;providerId?:string;toolCalls?:PendingToolCall[];}
-interface Props{messages:ChatItem[];thinking:string;busy:boolean;onThinkingChange:(value:string)=>void;onSend:(text:string)=>void;onApproveToolCall:(messageIndex:number,call:PendingToolCall)=>void;onRejectToolCall:(messageIndex:number,call:PendingToolCall)=>void;}
+interface Props{
+ messages:ChatItem[];thinking:string;busy:boolean;onThinkingChange:(value:string)=>void;onSend:(text:string)=>void;
+ onApproveToolCall:(messageIndex:number,call:PendingToolCall)=>void;onRejectToolCall:(messageIndex:number,call:PendingToolCall)=>void;
+ models:ChatModel[];selectedModelId:string;onModelChange:(value:string)=>void;workspaceName:string|null;onOpenWorkspace:()=>void;compact?:boolean;
+}
 function summarizeTool(call:PendingToolCall):{title:string;detail:string;preview?:string}{
  try{const args=JSON.parse(call.arguments||"{}") as Record<string,unknown>;
   if(call.name==="list_project_files")return {title:"List project files",detail:"Read-only workspace inspection."};
@@ -12,15 +17,18 @@ function summarizeTool(call:PendingToolCall):{title:string;detail:string;preview
  }catch{}
  return {title:"Unrecognized tool request",detail:call.reason??"The request could not be validated."};
 }
-export default function ChatPanel({messages,thinking,busy,onThinkingChange,onSend,onApproveToolCall,onRejectToolCall}:Props){
+export default function ChatPanel({messages,thinking,busy,onThinkingChange,onSend,onApproveToolCall,onRejectToolCall,models,selectedModelId,onModelChange,workspaceName,onOpenWorkspace,compact=false}:Props){
  const [input,setInput]=useState(""),scrollRef=useRef<HTMLDivElement>(null);
+ const selectableModels=models.filter(model=>model.capabilities.tools);
+ const selectedModel=selectableModels.find(model=>model.id===selectedModelId);
  useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrollRef.current.scrollHeight;},[messages,busy]);
  const submit=()=>{const value=input.trim();if(!value||busy)return;setInput("");onSend(value);};
- return <aside className="chat-panel">
-  <div className="panel-heading"><div className="panel-title"><div className="mini-orbit"><Sparkles size={14}/></div><div><strong>Agent Workspace</strong><small>MASTERGRAVITY AI</small></div></div><span className={"live-pill "+(busy?"working":"")}><i/>{busy?"Working":"Ready"}</span></div>
-  <div className="chat-context"><span className="context-label">CHAT & CODING MODEL</span><div className="model-chip"><span className="provider-mark">GLM</span><div><b>GLM-5.3 Free</b><small>OpenRouter · Primary</small></div></div><div className="thinking-select"><span>Thinking</span><select value={thinking} onChange={event=>onThinkingChange(event.target.value)}><option value="low">Low</option><option value="medium">Balanced (GLM High)</option><option value="high">High</option><option value="max">Max</option></select></div></div>
+ return <aside className={"chat-panel "+(compact?"quick-chat":"")}>
+  {!compact&&<div className="panel-heading"><div className="panel-title"><div className="mini-orbit"><Sparkles size={14}/></div><div><strong>Agent Workspace</strong><small>MASTERGRAVITY AI</small></div></div><span className={"live-pill "+(busy?"working":"")}><i/>{busy?"Working":"Ready"}</span></div>}
+  {!compact&&<div className="chat-context"><span className="context-label">CHAT & CODING MODEL</span><div className="model-chip"><span className="provider-mark">AI</span><div><b>{selectedModel?.name??"Automatic routing"}</b><small>{selectedModel?selectedModel.providerId+" · Selected":"OpenRouter · GLM-5.3 primary"}</small></div></div><div className="thinking-select"><span>Thinking</span><select value={thinking} onChange={event=>onThinkingChange(event.target.value)}><option value="low">Turbo</option><option value="medium">Balanced</option><option value="high">High</option><option value="max">Max</option></select></div></div>}
   <div className="chat-messages" ref={scrollRef}>
-   {messages.length===0&&<div className="chat-welcome"><div className="welcome-icon"><Bot size={23}/></div><h3>Build with your AI team.</h3><p>Ask about your codebase, plan a feature, or get help debugging a problem.</p><div className="suggestion-list">{["Explain this project structure","Plan a new feature","Find and explain a bug"].map(item=><button key={item} onClick={()=>setInput(item)}>{item}<ArrowUp size={12}/></button>)}</div></div>}
+   {compact&&messages.length===0&&<div className="quick-chat-hero"><div className="quick-hero-mark"><Sparkles size={25}/></div><h1>Welcome back. What should we build today?</h1><p>Describe an idea, ask about your code, or create something new.</p></div>}
+   {!compact&&messages.length===0&&<div className="chat-welcome"><div className="welcome-icon"><Bot size={23}/></div><h3>Build with your AI team.</h3><p>Ask about your codebase, plan a feature, or get help debugging a problem.</p><div className="suggestion-list">{["Explain this project structure","Plan a new feature","Find and explain a bug"].map(item=><button key={item} onClick={()=>setInput(item)}>{item}<ArrowUp size={12}/></button>)}</div></div>}
    {messages.map((message,index)=><div className={"message "+message.role} key={index}><div className="message-avatar">{message.role==="user"?<User size={14}/>:<Bot size={14}/>}</div><div className="message-body"><div className="message-author">{message.role==="user"?"You":"MASTERGRAVITY"}{message.modelId&&<span>{message.modelId}</span>}</div><div className="message-content">{message.content||(message.toolCalls?.length?"The agent is requesting permission to use project tools.":"")}</div>
     {message.toolCalls?.map(call=>{const summary=summarizeTool(call),pending=call.status==="pending",blocked=call.status==="rejected";return <div className={"tool-approval-card "+(blocked?"blocked":call.status==="approved"?"approved":"")} key={call.requestId}>
       <div className="tool-approval-heading"><div className="tool-approval-icon">{call.name==="create_project_file"?<FilePlus2 size={15}/>:<FileText size={15}/>}</div><div className="tool-approval-title"><b>{summary.title}</b><small>{call.name}</small></div><span className={"tool-state "+(pending?"pending":blocked?"rejected":"approved")}>{pending?"Needs approval":blocked?"Rejected":"Approved"}</span></div>
@@ -32,6 +40,13 @@ export default function ChatPanel({messages,thinking,busy,onThinkingChange,onSen
    </div></div>)}
    {busy&&<div className="thinking-indicator"><Loader2 size={14} className="spin"/><span>Thinking and preparing a response…</span></div>}
   </div>
-  <div className="chat-composer"><textarea value={input} onChange={event=>setInput(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit();}}} placeholder="Ask MASTERGRAVITY anything..." rows={3}/><div className="composer-footer"><span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for new line</span><button className="send-button" onClick={submit} disabled={!input.trim()||busy}><ArrowUp size={17}/></button></div></div>
+  <div className={"chat-composer "+(compact?"quick-composer":"")}>
+   {compact&&<div className="quick-context-row"><span className="quick-context-device"><Monitor size={14}/> This Computer</span><button className="quick-context-project" onClick={onOpenWorkspace}><FolderOpen size={14}/><span>{workspaceName??"Open Project"}</span><ChevronDown size={12}/></button><span className="quick-context-checkout"><GitBranch size={13}/>{workspaceName?"Local Checkout":"No project selected"}</span></div>}
+   <textarea value={input} onChange={event=>setInput(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit();}}} placeholder={compact?"Ask anything, @ to mention, / for actions":"Ask MASTERGRAVITY anything..."} rows={compact?2:3}/>
+   <div className={"composer-footer "+(compact?"quick-composer-footer":"")}>
+    {compact?<div className="quick-composer-controls"><label className="quick-model-control"><span className="provider-mark">AI</span><select aria-label="Chat and coding model" value={selectedModelId} onChange={event=>onModelChange(event.target.value)}><option value="">Auto · GLM-5.3 Free</option>{selectableModels.map(model=><option key={model.id} value={model.id}>{model.name} · {model.providerId}</option>)}</select></label><label className="quick-thinking-control"><span>Mode</span><select aria-label="Thinking mode" value={thinking} onChange={event=>onThinkingChange(event.target.value)}><option value="low">Turbo</option><option value="medium">Balanced</option><option value="high">High</option><option value="max">Max</option></select></label></div>:<span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for new line</span>}
+    <button className="send-button" onClick={submit} disabled={!input.trim()||busy}><ArrowUp size={17}/></button>
+   </div>
+  </div>
  </aside>;
 }
