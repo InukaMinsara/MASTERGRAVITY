@@ -114,6 +114,8 @@ export class PollinationsMediaClient{
   }
   async buildRealtimeSession(modelId="google/gemini-3.8-live"){
     await this.assertFree("realtime",modelId);
-    return {url:"wss://gen.pollinations.ai/realtime?model="+encodeURIComponent(modelId),headers:await this.auth(),modelId};
+    return this.quota.runPollinations(modelId,async()=>{
+      return {url:"wss://gen.pollinations.ai/realtime?model="+encodeURIComponent(modelId),headers:await this.auth(),modelId};
+    });
   }
 }
