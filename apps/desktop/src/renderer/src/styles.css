@@ -719,3 +719,16 @@ kbd { border: 1px solid #344052; border-bottom-width: 2px; border-radius: 4px; p
  .video-ffmpeg-ready,.video-ffmpeg-missing{display:none;}
  .video-timeline{padding:8px;}
 }
+
+/* Website Studio preview and quality details */
+.website-studio .builder-hero p{max-width:760px;font-size:12px;}
+.pro-preview-url{display:flex;gap:6px;margin:10px 0 8px;}
+.pro-preview-url input{flex:1;min-width:0;height:30px;padding:0 8px;border:1px solid rgba(161,158,186,.16);border-radius:6px;background:#090f18;color:#c8d0de;outline:0;font:8px var(--mono);}
+.pro-preview-url button{height:30px;padding:0 10px;border:1px solid rgba(151,139,223,.22);border-radius:6px;background:rgba(126,105,207,.16);color:#c9c0f6;font-size:8px;}
+.pro-website-preview{width:100%;height:235px;border:1px solid rgba(163,169,194,.16);border-radius:8px;background:white;}
+.pro-preview-placeholder{height:90px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed rgba(163,169,194,.17);border-radius:8px;color:#778398;font-size:9px;}
+.pro-preview-placeholder svg{color:#9f90e7;}
+/* Video editor AI controls */
+.video-chat-selectors{display:flex;align-items:center;gap:5px;min-width:0;flex:1;}
+.video-chat-selectors select{max-width:48%;min-width:0;height:24px;padding:0 4px;border:1px solid rgba(157,164,189,.13);border-radius:5px;background:#0c121b;color:#9da8bb;outline:0;font-size:7px;}
+.video-chat-selectors option{background:#121a26;color:#e4e8f0;}

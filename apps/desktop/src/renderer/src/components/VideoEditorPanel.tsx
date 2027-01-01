@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {ArrowUp,Check,ChevronDown,Clock3,Download,Film,FolderOpen,Layers3,Loader2,MessageSquare,Pause,Play,Plus,Scissors,Settings2,ShieldCheck,Sparkles,Video,Volume2,VolumeX,X,Zap} from "lucide-react";
 import type {ModelRecord} from "../../../../../packages/model-hub/src/types";
 import type {VideoEditOperation,VideoEditPlan,VideoMediaAsset,VideoToolchainStatus} from "../../../shared/types";
-interface Props{models:ModelRecord[];selectedModelId:string;thinking:string;initialPrompt?:string;}
+interface Props{models:ModelRecord[];selectedModelId:string;onModelChange:(value:string)=>void;thinking:string;onThinkingChange:(value:string)=>void;initialPrompt?:string;}
 interface ChatLine{role:"user"|"assistant";text:string;operations?:VideoEditOperation[];}
 const formatTime=(value:number)=>{if(!Number.isFinite(value)||value<0)return "00:00";const mins=Math.floor(value/60),secs=Math.floor(value%60),tenths=Math.floor((value%1)*10);return mins.toString().padStart(2,"0")+":"+secs.toString().padStart(2,"0")+"."+tenths;};
 const formatSize=(bytes:number)=>bytes>=1024*1024*1024?(bytes/1024/1024/1024).toFixed(2)+" GB":bytes>=1024*1024?(bytes/1024/1024).toFixed(1)+" MB":Math.ceil(bytes/1024)+" KB";
@@ -16,7 +16,7 @@ function operationName(item:VideoEditOperation){
   case "volume":return "Audio level · "+Math.round(item.level*100)+"%";
  }
 }
-export default function VideoEditorPanel({models,selectedModelId,thinking,initialPrompt}:Props){
+export default function VideoEditorPanel({models,selectedModelId,onModelChange,thinking,onThinkingChange,initialPrompt}:Props){
  const [toolchain,setToolchain]=useState<VideoToolchainStatus|null>(null),[asset,setAsset]=useState<VideoMediaAsset|null>(null);
  const [duration,setDuration]=useState(0),[playhead,setPlayhead]=useState(0),[isPlaying,setIsPlaying]=useState(false);
  const [operations,setOperations]=useState<VideoEditOperation[]>([]),[pendingPlan,setPendingPlan]=useState<VideoEditPlan|null>(null);
@@ -98,7 +98,7 @@ export default function VideoEditorPanel({models,selectedModelId,thinking,initia
      {busy&&<div className="video-thinking"><Loader2 size={13} className="spin"/> Planning your edit…</div>}
     </div>
     {pendingPlan?.operations.length? <div className="video-plan-card"><div className="video-plan-heading"><ShieldCheck size={14}/> Proposed edit · Review first</div>{pendingPlan.operations.map((item,index)=><div className="video-plan-operation" key={index}><Check size={12}/>{operationName(item)}</div>)}<div className="video-plan-actions"><button onClick={()=>setPendingPlan(null)} className="video-subtle-button">Discard</button><button onClick={applyPlan} className="video-apply-button"><Check size={13}/> Apply plan</button></div></div>:null}
-    <div className="video-chat-composer"><textarea value={prompt} onChange={event=>setPrompt(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void askAI();}}} placeholder={asset?"Tell the editor what to do with this video…":"Import a video to start chatting"} rows={3} disabled={!asset||busy}/><div className="video-composer-footer"><span>{model?.name??"Auto · GLM-5.3"} · {thinking==="max"?"Master":thinking==="high"?"High":thinking==="medium"?"Medium":"Low"}</span><button onClick={()=>void askAI()} disabled={!asset||!prompt.trim()||busy}><ArrowUp size={15}/></button></div></div>
+    <div className="video-chat-composer"><textarea value={prompt} onChange={event=>setPrompt(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void askAI();}}} placeholder={asset?"Tell the editor what to do with this video…":"Import a video to start chatting"} rows={3} disabled={!asset||busy}/><div className="video-composer-footer"><div className="video-chat-selectors"><select aria-label="AI edit model" value={selectedModelId} onChange={event=>onModelChange(event.target.value)}><option value="">Auto · GLM-5.3</option>{models.map(item=><option key={item.id+item.providerId} value={item.id}>{item.name} · {item.providerId}</option>)}</select><select aria-label="Thinking level" value={thinking} onChange={event=>onThinkingChange(event.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="max">Master</option></select></div><button onClick={()=>void askAI()} disabled={!asset||!prompt.trim()||busy}><ArrowUp size={15}/></button></div></div>
    </aside>
    <section className="video-viewer-column">
     <div className="video-viewer-toolbar"><div><Video size={14}/> VIEWER</div><span>{asset?asset.name:"Preview monitor"}</span><button onClick={()=>void importVideo()} disabled={busy}><Plus size={13}/> Replace</button></div>
