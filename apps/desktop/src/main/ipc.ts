@@ -80,7 +80,7 @@ async function saveMedia(data:ArrayBuffer,contentType:string,name:string,modelId
 function validateGitPaths(paths:unknown):string[]{
  if(!Array.isArray(paths)||paths.length===0||paths.length>100)throw new Error("Select between 1 and 100 project files.");
  return paths.map(value=>{
-  if(typeof value!=="string"||!value.trim()||value.length>1024||value.includes("\\0")||value.startsWith("/")||/^[A-Za-z]:[\\\\/]/.test(value)||value.split(/[\\\\/]/).includes(".."))throw new Error("Invalid workspace-relative Git path.");
+  if(typeof value!=="string"||!value.trim()||value.length>1024||value.includes("\0")||value.startsWith("/")||/^[A-Za-z]:/.test(value)||value.replaceAll("\\","/").split("/").includes(".."))throw new Error("Invalid workspace-relative Git path.");
   return value;
  });
 }
@@ -96,19 +96,26 @@ async function runGit(args:string[],timeout=60_000){
  }
 }
 function parseGitStatus(output:string){
- const fields=output.split("\\0");
+ const fields=output.split("\0");
  const header=fields.shift()??"";
  const branchLine=header.startsWith("## ")?header.slice(3):"";
- const tracking=branchLine.match(/^(.+?)\\.\\.\\.(.+?)(?: \\[ahead (\\d+)(?:, behind (\\d+))?\\])?$/);
- const branchName=tracking?.[1]??branchLine.replace(/ \\[.*\\]$/,"");
+ const parts=branchLine.split(" [");
+ const branchTracking=parts[0]??"";
+ const branchParts=branchTracking.split("...");
+ const branchName=branchParts[0]??"";
+ const upstream=branchParts[1]??null;
+ const summary=parts[1]??"";
+ const ahead=Number(summary.match(/ahead (\d+)/)?.[1]??0);
+ const behind=Number(summary.match(/behind (\d+)/)?.[1]??0);
  const files:Array<{path:string;indexStatus:string;worktreeStatus:string;staged:boolean;unstaged:boolean}>=[];
  for(let i=0;i<fields.length;i++){
-  const entry=fields[i]??"";if(entry.length<4)continue;
+  const entry=fields[i]??"";
+  if(entry.length<4)continue;
   const indexStatus=entry[0]??" ",worktreeStatus=entry[1]??" ",path=entry.slice(3);
   files.push({path,indexStatus,worktreeStatus,staged:indexStatus!==" "&&indexStatus!=="?",unstaged:worktreeStatus!==" "});
   if(indexStatus==="R"||indexStatus==="C"||worktreeStatus==="R"||worktreeStatus==="C")i++;
  }
- return {branch:branchName,upstream:tracking?.[2]??null,ahead:Number(tracking?.[3]??0),behind:Number(tracking?.[4]??0),files};
+ return {branch:branchName,upstream,ahead,behind,files};
 }
 
 export function registerIpcHandlers(window:BrowserWindow):void{
