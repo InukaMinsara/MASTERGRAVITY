@@ -23,7 +23,7 @@ describe("free-only policy",()=>{
   });
   it("accepts NVIDIA's explicitly listed free serverless model with conservative local caps",()=>{
     const m=model({id:"nvidia/nemotron-3.5-super-vl-120b-a12b",providerId:"nvidia",providerKind:"nvidia",freeStatus:"verified-free"});
-    const p:ProviderConfig={id:"nvidia",kind:"nvidia",enabled:true,baseUrl:"https://integrate.api.nvidia.com/v1",limits:{requestsPerMinute:5,requestsPerDay:50}};
+    const p:ProviderConfig={id:"nvidia",kind:"nvidia",enabled:true,baseUrl:"https://integrate.api.nvidia.com/v1",freeTierConfirmed:true,limits:{requestsPerMinute:5,requestsPerDay:50}};
     expect(isFreeOnlyEligible(m,p)).toBe(true);
     expect(isFreeOnlyEligible(model({...m,pricing:{inputUsdPerMillion:0.01}}),p)).toBe(false);
   });

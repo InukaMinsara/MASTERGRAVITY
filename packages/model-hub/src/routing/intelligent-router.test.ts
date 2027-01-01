@@ -23,7 +23,7 @@ describe("IntelligentRouter",()=>{
     const config:ProviderConfig={id:"openrouter",kind:"openrouter",enabled:true};
     const adapter:ProviderAdapter={
       config,
-      discoverModels:async()=>[model("vendor/no-effort:free",true),model("vendor/high-effort:free",true,["high"])],
+      discoverModels:async()=>[model("vendor/no-effort:free",true,[]),model("vendor/high-effort:free",true,["high"])],
       chat:async()=>({content:"",toolCalls:[],modelId:"",providerId:""})
     };
     const registry=new ModelRegistry([adapter]);await registry.refresh();
