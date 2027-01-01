@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it} from "vitest";
-import {mkdtempSync,rmSync} from "node:fs";
+import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import type {ModelRecord,ProviderConfig} from "../types";
@@ -29,7 +29,7 @@ describe("PersistentQuotaGuard",()=>{
   it("fails closed when a quota ledger is malformed",()=>{
     temporary=mkdtempSync(join(tmpdir(),"mastergravity-quota-"));
     const path=join(temporary,"quota-ledger.json");
-    require("node:fs").writeFileSync(path,"not-json","utf8");
+    writeFileSync(path,"not-json","utf8");
     expect(()=>new PersistentQuotaGuard(path)).toThrow(/quota ledger could not be read/i);
   });
 });

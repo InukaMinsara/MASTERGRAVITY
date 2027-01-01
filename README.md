@@ -12,7 +12,7 @@ The repository now contains:
 - Provider settings and model discovery UI.
 - Free-only model routing for OpenRouter, Groq, NVIDIA, Pollinations, Ollama and LM Studio.
 - Creative Studio surfaces for image, video, 3D, audio, realtime text sessions and embeddings.
-- Windows secureStorage-backed API key storage.
+- Windows secureStorage-backed API key storage.\n- Project Source Control panel with status, diff, stage / unstage, commit and explicit push actions.\n- Sequential Architect → Planner → Coder → Reviewer Agent Studio.\n- Persistent local cloud request quota ledger stored atomically in the app's user-data folder.\n- Single-instance application lock to prevent multiple desktop instances from racing the quota ledger.
 - Pollinations free-catalog checks, local request caps and asynchronous video-job polling.
 - NVIDIA Cosmos3-Nano hosted endpoint integration, clearly separated from Cosmos3-Super.
 
@@ -78,7 +78,7 @@ npm run package:win
 6. For NVIDIA, review and acknowledge applicable API Trial Terms before enabling its free API endpoint.
 7. For Pollinations, note that free models may still require eligible balance.
 8. Click Discover models. Creative models are discovered by modality from the live free catalogue.
-9. Open a project folder and use the Editor / Chat / Terminal panels.
+9. Open a project folder and use Editor / Chat / Terminal / Source Control / Agent Studio.
 
 ## Current limitations
 
@@ -87,8 +87,8 @@ This is an active engineering build, not yet a complete Antigravity replacement:
 - Chat currently provides a model-backed conversational response; it does not yet autonomously edit project files.
 - The realtime panel currently sends text events. Microphone capture and speaker playback are not implemented yet.
 - Music generation is not wired until a suitable free generation endpoint is confirmed.
-- Local quota counters are process-local; they must be moved to SQLite before release.
+- The desktop quota ledger is persisted as an atomic JSON file. A transactional SQLite store would be preferable for concurrent multi-process usage; the app currently enforces a single-instance lock.
 - API provider credentials are stored encrypted locally, but provider free-tier/account billing cannot be independently verified by the app.
-- End-to-end smoke tests with real provider keys have not been run.
+- CI tests are automated, but end-to-end smoke tests with real provider keys and real provider billing/quota behavior have not been run.
 
 Do not put API keys, access tokens or other secrets in issues, commits, prompts or screenshots.
