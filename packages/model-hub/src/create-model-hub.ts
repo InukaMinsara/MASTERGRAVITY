@@ -32,6 +32,7 @@ export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig
   const media=new PollinationsMediaClient(secrets,creativeCatalog,quota);
   const nvidiaProvider=configs.find(config=>config.id==="nvidia")??DEFAULT_PROVIDERS.find(config=>config.id==="nvidia")!;
   const cosmosVideo=new NvidiaCosmosNanoClient(secrets,nvidiaProvider,quota);
-  const embeddings=new EmbeddingService(creativeCatalog,media);\n  const orchestrator=new AgentOrchestrator(executor);
+  const embeddings=new EmbeddingService(creativeCatalog,media);
+  const orchestrator=new AgentOrchestrator(executor);
   return {registry,router,assignments,executor,orchestrator,quota,creativeCatalog,media,cosmosVideo,embeddings,adapters};
 }

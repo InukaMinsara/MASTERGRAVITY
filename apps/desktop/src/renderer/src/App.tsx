@@ -6,7 +6,9 @@ import EditorPane from "./components/EditorPane";
 import ChatPanel,{type ChatItem} from "./components/ChatPanel";
 import TerminalPanel from "./components/TerminalPanel";
 import ModelHubPanel from "./components/ModelHubPanel";
-import CreativeStudio from "./components/CreativeStudio";\nimport SourceControlPanel from "./components/SourceControlPanel";\nimport AgentStudio from "./components/AgentStudio";
+import CreativeStudio from "./components/CreativeStudio";
+import SourceControlPanel from "./components/SourceControlPanel";
+import AgentStudio from "./components/AgentStudio";
 import type {WorkspaceNode,ModelRefreshResult,DesktopSettings,PendingToolCall} from "../../shared/types";
 type View="workspace"|"models"|"creative"|"source"|"agents";
 interface OpenFile{path:string;content:string;savedContent:string;}
