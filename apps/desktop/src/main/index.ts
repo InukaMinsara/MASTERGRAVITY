@@ -31,6 +31,15 @@ function createWindow(): void {
     return { action: "deny" };
   });
 
+  // The privileged preload bridge is only intended for the bundled application UI.
+  // External links are handled separately above, in the system browser.
+  mainWindow.webContents.on("will-navigate", event => {
+    event.preventDefault();
+  });
+  mainWindow.webContents.on("will-attach-webview", event => {
+    event.preventDefault();
+  });
+
   if (process.env.ELECTRON_RENDERER_URL) {
     void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
     mainWindow.webContents.openDevTools({ mode: "detach" });
