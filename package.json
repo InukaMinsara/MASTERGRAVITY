@@ -9,7 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "package:win": "electron-vite build && electron-builder --win nsis",
+    "package:win": "electron-vite build && electron-builder --win nsis --publish never",
     "typecheck": "tsc -p packages/model-hub/tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
     "test": "vitest run"
   },

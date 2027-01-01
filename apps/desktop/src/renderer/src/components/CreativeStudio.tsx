@@ -25,7 +25,7 @@ const preference:Record<Tab,string[]>={image:["black-forest-labs/flux.1-schnell"
 return [...catalogModels].sort((a,b)=>{const x=preference[tab].indexOf(a.id),y=preference[tab].indexOf(b.id);return (x<0?99:x)-(y<0?99:y);});
 },[catalogModels,tab]);
 const videoModels:CreativeModel[]=[...selectedModels,...(nvidiaAvailable?[{id:"nvidia/cosmos3-nano",name:"NVIDIA Cosmos3-Nano 16B (API Trial)",providerId:"nvidia",modality:"video",free:true,availability:"trial-only",discoveredAt:Date.now()}]:[])];
-const ttsModels=models.filter(item=>item.providerId==="pollinations"&&item.modality==="audio"&&item.free&&item.availability==="available"&&/kokoro|tts|speech/i.test(item.id));
+const ttsModels=models.filter(item=>item.providerId==="pollinations"&&item.modality==="audio"&&item.free&&item.availability==="available"&&!/whisper|transcrib|scribe|music|lyria|stable-audio|stem|separation|isolator|sfx/i.test(item.id));
 const transcriptionModels=models.filter(item=>item.providerId==="pollinations"&&item.modality==="audio"&&item.free&&item.availability==="available"&&/whisper|transcrib|scribe/i.test(item.id));
 const musicModels=models.filter(item=>item.providerId==="pollinations"&&item.modality==="audio"&&item.free&&item.availability==="available"&&/music|lyria|stable-audio/i.test(item.id));
 const visibleModels=tab==="video"?videoModels:tab==="audio"&&audioTask==="transcription"?transcriptionModels:tab==="audio"&&audioTask==="music"?musicModels:tab==="audio"?ttsModels:selectedModels;
