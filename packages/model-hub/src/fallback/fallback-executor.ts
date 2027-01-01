@@ -3,14 +3,14 @@ import type {AgentAssignmentManager} from "../agents/assignments";
 import {ModelRegistry} from "../registry/model-registry";
 import {IntelligentRouter} from "../routing/intelligent-router";
 import {assertFreeOnlyEligible} from "../security/free-only";
-import {InMemoryQuotaGuard,FreeQuotaExceededError} from "../security/quota-guard";
+import {InMemoryQuotaGuard,FreeQuotaExceededError,type QuotaGuard} from "../security/quota-guard";
 import {ProviderHttpError} from "../providers/provider-base";
 export interface ExecuteOptions{assignment?:AgentAssignment;minimumContextWindow?:number;}
 export class FallbackExecutor{
   constructor(
     private readonly registry:ModelRegistry,
     private readonly router:IntelligentRouter,
-    private readonly quota=new InMemoryQuotaGuard(),
+    private readonly quota:QuotaGuard=new InMemoryQuotaGuard(),
     private readonly assignments?:AgentAssignmentManager
   ){}
   async execute(role:AgentRole,request:Omit<ChatRequest,"modelId">,options:ExecuteOptions={}):Promise<ChatResponse>{

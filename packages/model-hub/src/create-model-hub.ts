@@ -9,13 +9,13 @@ import {IntelligentRouter} from "./routing/intelligent-router";
 import {AgentAssignmentManager} from "./agents/assignments";
 import {DEFAULT_AGENT_ASSIGNMENTS} from "./routing/agent-assignments";
 import {FallbackExecutor} from "./fallback/fallback-executor";
-import {InMemoryQuotaGuard} from "./security/quota-guard";
+import {InMemoryQuotaGuard,type QuotaGuard} from "./security/quota-guard";
 import {PollinationsCatalog} from "./creative/pollinations-catalog";
 import {PollinationsMediaClient} from "./creative/pollinations-media-client";
 import {NvidiaCosmosNanoClient} from "./creative/nvidia-cosmos-nano-client";
 import {EmbeddingService} from "./creative/embedding-service";
 import {AgentOrchestrator} from "./agents/orchestrator";
-export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig[]=DEFAULT_PROVIDERS){
+export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig[]=DEFAULT_PROVIDERS,quotaGuard:QuotaGuard=new InMemoryQuotaGuard()){
   const adapters=configs.map(config=>{
     switch(config.kind){
       case "openrouter":return new OpenRouterAdapter(config,secrets);
@@ -26,7 +26,7 @@ export function createDefaultModelHub(secrets:SecretStore,configs:ProviderConfig
   });
   const registry=new ModelRegistry(adapters),router=new IntelligentRouter(registry);
   const assignments=new AgentAssignmentManager(DEFAULT_AGENT_ASSIGNMENTS);
-  const quota=new InMemoryQuotaGuard();
+  const quota=quotaGuard;
   const executor=new FallbackExecutor(registry,router,quota,assignments);
   const creativeCatalog=new PollinationsCatalog(secrets);
   const media=new PollinationsMediaClient(secrets,creativeCatalog,quota);

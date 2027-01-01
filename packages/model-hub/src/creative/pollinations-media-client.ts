@@ -1,11 +1,11 @@
 import type {SecretStore} from "../types";
 import type {CreativeModality} from "./types";
 import {PollinationsCatalog} from "./pollinations-catalog";
-import {InMemoryQuotaGuard} from "../security/quota-guard";
+import {InMemoryQuotaGuard,type QuotaGuard} from "../security/quota-guard";
 const BASE="https://gen.pollinations.ai";
 type Job={id?:string;job_id?:string;status?:string;url?:string;result_url?:string;output_url?:string;result?:{url?:string};error?:string|{message?:string}};
 export class PollinationsMediaClient{
-  constructor(private readonly secrets:SecretStore,private readonly catalog:PollinationsCatalog,private readonly quota=new InMemoryQuotaGuard()){}
+  constructor(private readonly secrets:SecretStore,private readonly catalog:PollinationsCatalog,private readonly quota:QuotaGuard=new InMemoryQuotaGuard()){}
   private async auth():Promise<Record<string,string>>{
     const key=await this.secrets.getSecret("mastergravity.pollinations.api-key");
     if(!key)throw new Error("Add a Pollinations API key in Settings first.");

@@ -1,5 +1,5 @@
 import type {ProviderConfig,SecretStore} from "../types";
-import {InMemoryQuotaGuard} from "../security/quota-guard";
+import {InMemoryQuotaGuard,type QuotaGuard} from "../security/quota-guard";
 export interface CosmosNanoVideoOptions{
   resolution?:"256_16_9"|"256_1_1"|"256_9_16"|"256_4_3"|"256_3_4"|"480_16_9"|"480_1_1"|"480_9_16"|"480_4_3"|"480_3_4"|"720_16_9"|"720_1_1"|"720_9_16"|"720_4_3"|"720_3_4";
   numFrames?:number;numInferenceSteps?:number;fps?:number;negativePrompt?:string;guidanceScale?:number;
@@ -15,7 +15,7 @@ export class NvidiaCosmosNanoClient{
     freeStatus:"verified-free" as const,freeReason:"Official NVIDIA Build page lists a Free API Endpoint; NVIDIA API Trial Terms apply.",local:false,lastSeenAt:Date.now()
   };
   private readonly endpoint="https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano";
-  constructor(private readonly secrets:SecretStore,private readonly provider:ProviderConfig,private readonly quota:InMemoryQuotaGuard){}
+  constructor(private readonly secrets:SecretStore,private readonly provider:ProviderConfig,private readonly quota:QuotaGuard){}
   private async request(body:Record<string,unknown>):Promise<CosmosResponse>{
     if(this.provider.kind!=="nvidia"||!this.provider.enabled)throw new Error("Enable NVIDIA in MASTERGRAVITY Settings first.");
     if(this.provider.freeTierConfirmed!==true)throw new Error("Confirm NVIDIA API Trial Terms in Settings before using the Cosmos3-Nano hosted free endpoint.");

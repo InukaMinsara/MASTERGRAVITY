@@ -11,8 +11,10 @@ import {DEFAULT_PROVIDERS} from "../../../../packages/model-hub/src/default-prov
 import {DesktopSecretStore} from "./secret-store";
 import {SettingsStore,type DesktopSettings} from "./settings-store";
 import {WorkspaceService} from "./workspace";
+import {PersistentQuotaGuard} from "../../../../packages/model-hub/src/security/persistent-quota-guard";
 const execFileAsync=promisify(execFile),secrets=new DesktopSecretStore(),settingsStore=new SettingsStore(),workspace=new WorkspaceService();
 let settings:DesktopSettings|null=null,hub:ReturnType<typeof createDefaultModelHub>|null=null,realtime:WebSocket|null=null,activeWindow:BrowserWindow|null=null,handlersRegistered=false;
+let quotaGuard:PersistentQuotaGuard|null=null;
 const providerSecretRefs:Record<string,string>={
 openrouter:"mastergravity.openrouter.api-key",groq:"mastergravity.groq.api-key",nvidia:"mastergravity.nvidia.api-key",
 pollinations:"mastergravity.pollinations.api-key",gemini:"mastergravity.gemini.api-key"
@@ -66,7 +68,7 @@ async function executeApprovedAgentAction(action:PendingAgentAction):Promise<str
   default:throw new Error("Unsupported agent action.");
  }
 }
-async function getHub(){if(!settings)settings=await settingsStore.load();if(!hub)hub=createDefaultModelHub(secrets,settings.providers);return hub;}
+async function getHub(){if(!settings)settings=await settingsStore.load();if(!quotaGuard)quotaGuard=new PersistentQuotaGuard(join(app.getPath("userData"),"quota-ledger.json"));if(!hub)hub=createDefaultModelHub(secrets,settings.providers,quotaGuard);return hub;}
 function requireWorkspace(){const root=workspace.getRoot();if(!root)throw new Error("Open a workspace before using this feature.");return root;}
 function safeOutputPath(input:string){const root=join(app.getPath("downloads"),"MASTERGRAVITY"),target=resolve(input),rel=relative(root,target);if(rel===".."||rel.startsWith(".."+sep))throw new Error("File is outside MASTERGRAVITY output folder.");return target;}
 async function saveMedia(data:ArrayBuffer,contentType:string,name:string,modelId:string,provider:string,preview=false){
