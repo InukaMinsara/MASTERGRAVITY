@@ -28,7 +28,7 @@ export default function VideoEditorPanel({models,selectedModelId,onModelChange,t
  const model=models.find(item=>item.id===selectedModelId);
  const progress=duration>0?Math.max(0,Math.min(100,playhead/duration*100)):0;
  const operationSummary=useMemo(()=>operations.map(operationName),[operations]);
- useEffect(()=>{void window.mastergravity.videoToolchainStatus().then(setToolchain).catch(reason=>setError(reason instanceof Error?reason.message:String(reason)));},[]);
+ useEffect(()=>{void window.mastergravity.videoToolchainStatus().then(setToolchain).catch((reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason)));},[]);
  useEffect(()=>{if(initialPrompt?.trim())setPrompt(initialPrompt.trim());},[initialPrompt]);
  const importVideo=async()=>{
   setError("");setNotice("");
@@ -44,7 +44,7 @@ export default function VideoEditorPanel({models,selectedModelId,onModelChange,t
   if(!asset){setError("Import a video before asking the editor to change it.");return;}
   setPrompt("");setError("");setNotice("");setPendingPlan(null);setMessages(old=>[...old,{role:"user",text:value}]);setBusy(true);
   try{
-   const result=await window.mastergravity.planVideoEdit({prompt:value,assetName:asset.name,durationSeconds:duration,modelId:selectedChatModel,thinking});
+   const result=await window.mastergravity.planVideoEdit({prompt:value,assetName:asset.name,durationSeconds:duration,modelId:selectedModelId,thinking});
    setPendingPlan(result);setMessages(old=>[...old,{role:"assistant",text:result.reply,operations:result.operations}]);
    if(!result.operations.length)setNotice("The assistant did not propose an edit it can safely render in this version.");
   }catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
